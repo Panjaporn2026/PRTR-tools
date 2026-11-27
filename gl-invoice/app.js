@@ -17,14 +17,21 @@ var FUNCTIONS = [
     desc: 'อัปโหลดไฟล์ GL Invoice แล้วติ๊กคอลัมน์ที่ต้องการใช้แยก ระบบจะสร้างไฟล์ใหม่ต่อค่าที่ไม่ซ้ำกัน\nโดยคงข้อมูลและรูปแบบเดิมไว้ทุกอย่าง ยกเว้นช่อง Head Count ที่ปรับตามจำนวนพนักงานในไฟล์นั้น' },
   // panel:'unlock' = หน้าจอของตัวเอง (unlock.js + officecrypto.js)
   { id: 'unlock', label: '6. ปลดรหัสไฟล์ Excel', multi: false, panel: 'unlock',
-    desc: 'ปลดรหัสเปิดไฟล์ Excel (.xlsx / .xlsm) ทีละหลายไฟล์ ระบบลองรหัสตั้งต้น prtr2026 และ PRTR2026 ให้ก่อน ถ้าไม่ตรงจึงลองรหัสที่ใส่เพิ่ม\nได้ไฟล์ตัวเดิมก่อนใส่รหัส ข้อมูล สูตร และรูปแบบเหมือนเดิมทุกอย่าง ชื่อไฟล์คงเดิม' }
+    desc: 'ปลดรหัสเปิดไฟล์ Excel (.xlsx / .xlsm) ทีละหลายไฟล์ ระบบลองรหัสตั้งต้น prtr2026 และ PRTR2026 ให้ก่อน ถ้าไม่ตรงจึงลองรหัสที่ใส่เพิ่ม\nได้ไฟล์ตัวเดิมก่อนใส่รหัส ข้อมูล สูตร และรูปแบบเหมือนเดิมทุกอย่าง ชื่อไฟล์คงเดิม' },
+  { id: 'mergeChangeHeader', label: '7. Merge + Change Header (ทำครั้งเดียว)', multi: true,
+    desc: 'รวม 2 ขั้นตอนเป็นครั้งเดียว — ได้ผลเหมือนกด 2. Merge แล้วนำผลไปกด 3. Change Header\n' +
+      'ขั้นที่ 1 Merge: โยนไฟล์ที่ 1 (ไฟล์หลัก) แล้วไฟล์ที่ 2-6 ตามลำดับ ข้อมูลหลัง header ของไฟล์ที่ 2-6 ต่อท้ายไฟล์ที่ 1\n' +
+      'ขั้นที่ 2 Change Header: ลบแถว metadata ตั้งแต่แถวที่ 4 ถึงก่อนแถว Header + เปลี่ยนชื่อ Column:\n' +
+      '• Period → Calendar Group\n• Paycode Code → PIN Name\n' +
+      'ถ้ามีไฟล์ใดถูกปฏิเสธตอน Merge ระบบจะหยุด ไม่สร้างไฟล์ผลลัพธ์' }
 ];
 
 var FN_META = {
   duplicate: { icon: '➕', title: 'สรุปผล Duplicate — แถวที่เพิ่ม/อัพเดท' },
   merge: { icon: '🔗', title: 'สรุปผล Merge — รวมไฟล์' },
   changeHeaderDynamic: { icon: '📝', title: 'สรุปผล Change Header (ไฟล์รูปแบบใหม่)' },
-  deleteGL: { icon: '🗑️', title: 'สรุปผล ลบบรรทัด EWF GL 51110129' }
+  deleteGL: { icon: '🗑️', title: 'สรุปผล ลบบรรทัด EWF GL 51110129' },
+  mergeChangeHeader: { icon: '🔗', title: 'สรุปผล Merge + Change Header' }
 };
 
 var state = { fnId: FUNCTIONS[0].id, files: [], resultBytes: null, resultBaseName: null, processedAt: null, sourceLabel: null, extraLineTypes: ['EXPENSE'] };
@@ -189,7 +196,9 @@ async function runProcessing() {
     } else if (fn.multi) {
       var bufs = [], names = state.files.map(function (f) { return f.name; });
       for (var i = 0; i < state.files.length; i++) bufs.push(await state.files[i].arrayBuffer());
-      result = await runMergeFunction(bufs, names);
+      result = fn.id === 'mergeChangeHeader'
+        ? await runMergeThenChangeHeader(bufs, names)
+        : await runMergeFunction(bufs, names);
       state.resultBaseName = state.files[0].name.replace(/\.[^.]+$/, '');
       state.sourceLabel = state.files.map(function (f) { return f.name; }).join(', ');
     } else {
@@ -340,6 +349,21 @@ function buildResultBody(fn, summary) {
         return '<div class="err-line">⚠ ไฟล์ที่ ' + esc_(r.fileIndex) + ': ' + esc_(r.reason) + '</div>';
       }).join('');
     }
+  } else if (fn.id === 'mergeChangeHeader') {
+    var m = summary.merge, h = summary.header;
+    html += statRowHtml([
+      { value: m.filesAppended + 1, label: 'ไฟล์ที่รวม (รวมไฟล์หลัก)', color: 'blue' },
+      { value: m.rowsAppended, label: 'แถวที่ต่อท้ายไฟล์ที่ 1', color: 'green' },
+      { value: h.rowsDeleted, label: 'แถว metadata ที่ลบ', color: 'red' },
+      { value: (h.renamed || []).length, label: 'คอลัมน์ที่เปลี่ยนชื่อ', color: 'blue' }
+    ]);
+    html += '<div class="result-sub">ขั้นที่ 1 — Merge</div>';
+    html += detailTableHtml(MERGE_COLUMNS, m.details);
+    html += '<div class="result-sub">ขั้นที่ 2 — Change Header (header อยู่แถวที่ ' + esc_(h.newHeaderRow) + ')</div>';
+    html += detailTableHtml(CHANGE_HEADER_COLUMNS, h.details);
+    html += '<div class="result-footer">✔ ตรวจยอดแล้ว: ' + esc_(summary.dataRows) + ' แถวข้อมูล · Amount รวม ' +
+      esc_(summary.amountTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) +
+      ' — ตรงกันก่อนและหลังเปลี่ยน header</div>';
   } else if (fn.id === 'deleteGL') {
     html += statRowHtml([
       { value: summary.files.length, label: 'ไฟล์ที่ประมวลผล', color: 'blue' },

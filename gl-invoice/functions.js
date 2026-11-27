@@ -464,3 +464,85 @@ async function runDeleteGLFunction(buf) {
   var outputBytes = await finalizeAndBuildOutputBytes(ctx, buildStructuralOptsAfterAppend(ctx));
   return { ok: true, summary: summary, outputBytes: outputBytes };
 }
+
+// ── Function 7: Merge → Change Header (one pass) ───────────────────────────────────────────────
+// Runs the exact Merge rules first (file 1 is the base, files 2-N appended after file 1's last data
+// row), then feeds the merged workbook straight into the exact Change Header (ไฟล์รูปแบบใหม่) rules:
+// metadata rows 4..header-1 deleted, header lands on row 4, Period -> Calendar Group and
+// Paycode Code -> PIN Name. Chaining through the real merged bytes (rather than re-implementing
+// either step) guarantees the output is identical to running 2. Merge then 3. Change Header by hand.
+async function runMergeThenChangeHeader(bufs, fileNames) {
+  var mergeResult = await runMergeFunction(bufs, fileNames);
+  var mergeSummary = mergeResult.summary;
+
+  // Hard-stop if any file was rejected -- a silently-shorter merged file would then be renamed and
+  // look finished. Running the two steps by hand would show the rejection before step 2.
+  if (mergeSummary.rejected && mergeSummary.rejected.length) {
+    return {
+      ok: false,
+      summary: { errors: mergeSummary.rejected.map(function (r) { return 'ไฟล์ที่ ' + r.fileIndex + ': ' + r.reason; }) }
+    };
+  }
+
+  var mergedBytes = mergeResult.outputBytes;
+  var mergedBuf = mergedBytes.buffer.slice(mergedBytes.byteOffset, mergedBytes.byteOffset + mergedBytes.byteLength);
+  var ctx = await loadGLInvoiceContext(mergedBuf);
+  var dataRowsBefore = countDataRows(ctx, ctx.headerRow);
+  var amountBefore = sumAmount(ctx, ctx.headerRow);
+
+  var oldHeaderRow = ctx.headerRow;
+  var headerSummary = fn9_ChangeHeaderDynamic(ctx);
+  var structuralOpts = buildStructuralOptsAfterRowChange(ctx, headerSummary.newHeaderRow, oldHeaderRow);
+  var outputBytes = await finalizeAndBuildOutputBytes(ctx, structuralOpts);
+
+  // Reconcile the final file against the merged one: same data rows, same Amount total.
+  var outBuf = outputBytes.buffer.slice(outputBytes.byteOffset, outputBytes.byteOffset + outputBytes.byteLength);
+  var outWb = await loadWorkbook(outBuf);
+  var outSheetPath = firstSheetPath(outWb);
+  var outAoa = parseGridFromXml(await decompressEntry(outWb.entries[outSheetPath], outWb.buf), await getSharedStrings(outWb));
+  var outAmountCol = findColByAnyHeaderText(outAoa, headerSummary.newHeaderRow, ['Amount']);
+  var outNameCol = findColByAnyHeaderText(outAoa, headerSummary.newHeaderRow, ['NAME']);
+  var dataRowsAfter = 0, amountAfter = 0;
+  for (var r = headerSummary.newHeaderRow; r < outAoa.length; r++) {
+    var row = outAoa[r] || [];
+    if (normText(row[outNameCol])) dataRowsAfter++;
+    var v = row[outAmountCol];
+    if (typeof v === 'number') amountAfter += v;
+  }
+  if (dataRowsAfter !== dataRowsBefore || Math.abs(amountAfter - amountBefore) > 0.005) {
+    throw new Error('ยอดหลังเปลี่ยน header ไม่ตรงกับไฟล์ที่รวมแล้ว (แถว ' + dataRowsBefore + ' → ' + dataRowsAfter +
+      ', Amount ' + amountBefore.toFixed(2) + ' → ' + amountAfter.toFixed(2) + ')');
+  }
+
+  return {
+    ok: true,
+    outputBytes: outputBytes,
+    summary: {
+      merge: mergeSummary,
+      header: headerSummary,
+      dataRows: dataRowsAfter,
+      amountTotal: amountAfter
+    }
+  };
+}
+
+function countDataRows(ctx, headerRow) {
+  var n = 0;
+  for (var r = headerRow; r < ctx.aoa.length; r++) {
+    if (normText((ctx.aoa[r] || [])[lettersToColIndex_(ctx.cols.NAME)])) n++;
+  }
+  return n;
+}
+function sumAmount(ctx, headerRow) {
+  var total = 0, ci = lettersToColIndex_(ctx.cols.Amount);
+  for (var r = headerRow; r < ctx.aoa.length; r++) {
+    var v = (ctx.aoa[r] || [])[ci];
+    if (typeof v === 'number') total += v;
+  }
+  return total;
+}
+function lettersToColIndex_(letters) {
+  var n = 0;
+  for (var i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64);
+  return n - 1;
+}

@@ -206,6 +206,10 @@ function decodeXmlEntities(s) {
   return String(s || '')
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    // Numeric character references (&#3611; / &#x0E1B;) -- written by some non-Excel tools for
+    // non-ASCII text such as Thai; left undecoded they get re-escaped as literal "&#..." on write.
+    .replace(/&#x([0-9a-fA-F]+);/g, function (_, h) { return String.fromCodePoint(parseInt(h, 16)); })
+    .replace(/&#(\d+);/g, function (_, d) { return String.fromCodePoint(parseInt(d, 10)); })
     .replace(/&amp;/g, '&');
 }
 
