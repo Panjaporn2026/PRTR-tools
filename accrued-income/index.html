@@ -171,10 +171,10 @@ tfoot tr{background:var(--prtr-red-50);font-weight:700;}tfoot td{padding:5px 7px
       </div>
 
       <div id="tabLow" style="display:none">
-        <div class="notice">ℹ️ สร้างไฟล์ journal lines <b>LOW accrued EXP -02</b> (CSV สำหรับนำเข้า SAP DTW) จากไฟล์ <b>★★ Detail reconcile</b> — รวมแถวตาม Project + Code company แล้วแตกเป็น 31 บรรทัดต่อ block (Minus 28 บรรทัด) ไม่ต้องใช้ฟอร์ม ไฟล์ reconcile ไม่ถูกแก้ไข</div>
+        <div class="notice">ℹ️ สร้างไฟล์ journal lines <b>LOW accrued EXP -02</b> (CSV สำหรับนำเข้า SAP DTW) จากไฟล์ <b>★★ Detail reconcile</b> — รวมแถวตาม Project + Code company แล้วแตกเป็น 31 บรรทัดต่อ block (Minus 28 บรรทัด) ไม่ต้องใช้ฟอร์ม ไฟล์ reconcile ไม่ถูกแก้ไข<br>📌 <b>ไม่ต้องอัปโหลดไฟล์ reconcile ตัวเต็ม</b> — ให้แต่ละคนตัดเฉพาะแถวของตัวเองไปวางในไฟล์ใหม่ (เช่น Book1.xlsx) โดย<b>คงหัวตารางแถว 1-3 ไว้เหมือนเดิม</b> (แถว 2 = ชื่อคอลัมน์ Project / Detail / PIC - OSInv / JE Accrue / Code company / LineMemo, แถว 3 = รหัส GL) ใส่ได้ทั้งชีต Accrued และชีต Minus (ชื่อชีตอะไรก็ได้) ข้อมูลเริ่มแถว 4</div>
         <h2>📂 ไฟล์ ★★ Detail reconcile</h2>
         <div class="ubox" id="lowBox">
-          <label><span class="uico">📊</span><span class="utitle">คลิกหรือลากไฟล์มาวาง</span><span class="udesc">.xlsm / .xlsx ที่มีชีต PIC (เช่น Naam) และชีต Minus</span><span class="ufname" id="lowFileName"></span>
+          <label><span class="uico">📊</span><span class="utitle">คลิกหรือลากไฟล์มาวาง</span><span class="udesc">.xlsx / .xlsm — ไฟล์ที่ตัดเฉพาะแถวของตัวเอง (ชีต Accrued และ/หรือ Minus พร้อมหัวตารางแถว 1-3)</span><span class="ufname" id="lowFileName"></span>
             <input type="file" id="lowFile" accept=".xlsx,.xlsm">
           </label>
         </div>
@@ -901,6 +901,6 @@ async function downloadExcel(){
   }
 }
 </script>
-<script src="lowcsv.js?v=20261208a"></script>
+<script src="lowcsv.js?v=20261208b"></script>
 <footer class="prtr-footer">OSInvoice Tools สำหรับทีม PRTR</footer>
 </body></html>

@@ -91,7 +91,7 @@
       }
       var inc = Object.keys(sheets).filter(function (n) { return sheets[n].kind === 'income'; });
       var minus = Object.keys(sheets).filter(function (n) { return sheets[n].kind === 'minus'; });
-      if (!inc.length && !minus.length) throw new Error('ไม่พบชีตที่มีหัวตาราง Project / JE Accrue / Code company / LineMemo และรหัส GL ครบ 26 คอลัมน์ในแถว 3');
+      if (!inc.length && !minus.length) throw new Error('ไม่พบชีตที่มีหัวตาราง Project / JE Accrue / Code company / LineMemo ในแถว 2 และรหัส GL ครบ 26 คอลัมน์ในแถว 3 — ตอนตัดไฟล์ ต้องคัดลอกหัวตารางแถว 1-3 มาด้วย');
       state.sheets = sheets; state.fileName = file.name;
       $('lowFileName').textContent = file.name; $('lowBox').classList.add('has-file');
       $('lowIncSheet').innerHTML = '<option value="">(ไม่ใช้)</option>' + inc.map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('');
