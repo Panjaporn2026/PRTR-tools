@@ -65,6 +65,19 @@ tfoot tr{background:var(--prtr-red-50);font-weight:700;}tfoot td{padding:5px 7px
 .bld:hover{background:var(--prtr-btn-primary-hover);}.bld:disabled{background:var(--prtr-border-strong);cursor:not-allowed;}
 #sm{font-size:12px;color:var(--prtr-primary-text);margin-left:8px;}
 .fo{font-size:12px;color:var(--prtr-text-muted);}
+.aig-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+.aig-tab{font:inherit;font-size:13px;font-weight:600;padding:9px 16px;border-radius:7px;border:1px solid var(--prtr-border-strong);background:#fff;color:var(--prtr-text);cursor:pointer;}
+.aig-tab:hover{background:var(--prtr-surface-hover);}
+.aig-tab.active{background:var(--prtr-btn-primary-bg);border-color:var(--prtr-btn-primary-bg);color:#fff;}
+.low-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:14px;}
+.low-opts label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--prtr-text);}
+.low-opts select,.low-opts input[type=text],.low-opts input[type=number],.low-name input{font:inherit;font-size:13px;font-weight:400;padding:7px 9px;border:1px solid var(--prtr-border-strong);border-radius:6px;background:#fff;color:var(--prtr-text);}
+.low-mode{display:flex;flex-direction:column;gap:6px;font-size:12px;margin-top:14px;}
+.low-mode label{display:flex;align-items:center;gap:6px;cursor:pointer;}
+.low-name{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-bottom:10px;}
+.low-name label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;}
+.low-name input{width:90px;}
+#lowFname{font-weight:700;color:var(--prtr-primary-text);word-break:break-all;}
 </style>
 </head>
 <body>
@@ -77,7 +90,7 @@ tfoot tr{background:var(--prtr-red-50);font-weight:700;}tfoot td{padding:5px 7px
 <div class="app">
 <div class="card">
   <h1>📋 PRTR Accrued Income Generator</h1>
-  <div class="subtitle">ทำงานได้โดยไม่ต้องโหลด library จากอินเทอร์เน็ต — ใช้ browser API ล้วนๆ</div>
+  <div class="subtitle">แท็บ 1 ทำงานได้โดยไม่ต้องโหลด library จากอินเทอร์เน็ต — ใช้ browser API ล้วนๆ · แท็บ 2 โหลดตัวอ่าน Excel (SheetJS) เมื่อเลือกไฟล์</div>
 </div>
 <div class="card">
   <div class="layout">
@@ -105,6 +118,11 @@ tfoot tr{background:var(--prtr-red-50);font-weight:700;}tfoot td{padding:5px 7px
       </div>
     </div>
     <div class="main-col">
+      <div class="aig-tabs" role="tablist">
+        <button type="button" class="aig-tab active" data-tab="form">1. ฟอร์ม Accrued Income (.xlsx)</button>
+        <button type="button" class="aig-tab" data-tab="low">2. LOW accrued EXP -02 (CSV)</button>
+      </div>
+      <div id="tabForm">
       <div class="notice">ℹ️ อัปโหลดไฟล์ Detail of Invoice แล้วกด Download เพื่อรับไฟล์ Accrue Income ที่กรอกข้อมูลแล้ว — ใช้ Template Accrue Income มาตรฐานในตัว ไม่ต้องแนบเอง</div>
       <h2>📂 อัปโหลดไฟล์</h2>
       <div>
@@ -148,6 +166,40 @@ tfoot tr{background:var(--prtr-red-50);font-weight:700;}tfoot td{padding:5px 7px
             <span id="sm"></span>
           </div>
           <span class="fo" id="fo"></span>
+        </div>
+      </div>
+      </div>
+
+      <div id="tabLow" style="display:none">
+        <div class="notice">ℹ️ สร้างไฟล์ journal lines <b>LOW accrued EXP -02</b> (CSV สำหรับนำเข้า SAP DTW) จากไฟล์ <b>★★ Detail reconcile</b> — รวมแถวตาม Project + Code company แล้วแตกเป็น 31 บรรทัดต่อ block (Minus 28 บรรทัด) ไม่ต้องใช้ฟอร์ม ไฟล์ reconcile ไม่ถูกแก้ไข</div>
+        <h2>📂 ไฟล์ ★★ Detail reconcile</h2>
+        <div class="ubox" id="lowBox">
+          <label><span class="uico">📊</span><span class="utitle">คลิกหรือลากไฟล์มาวาง</span><span class="udesc">.xlsm / .xlsx ที่มีชีต PIC (เช่น Naam) และชีต Minus</span><span class="ufname" id="lowFileName"></span>
+            <input type="file" id="lowFile" accept=".xlsx,.xlsm">
+          </label>
+        </div>
+        <div class="msg" id="lowMsg"></div>
+        <div id="lowOpts" style="display:none">
+          <div class="low-opts">
+            <label>ชีต Accrued (ชีต PIC)<select id="lowIncSheet"></select></label>
+            <label>ชีต Minus<select id="lowMinusSheet"></select></label>
+            <label>PIC - OSInv<select id="lowPic"></select></label>
+          </div>
+          <div class="low-mode">
+            <label><input type="radio" name="lowMode" value="pending" checked> แถวที่ยังไม่มี JE Accrue (งานเดือนนี้ — ข้ามแถวที่มี JE แล้ว)</label>
+            <label><input type="radio" name="lowMode" value="je"> สร้างซ้ำจากเลข JE Accrue (1 JE = 1 ไฟล์)</label>
+            <div id="lowJeWrap" class="low-opts" style="display:none;margin-top:0"><label>เลข JE Accrue<input type="text" id="lowJe" placeholder="เช่น 926004148"></label></div>
+          </div>
+          <button type="button" class="bld" id="lowBuild" style="margin-top:14px">🔍 ตรวจและสร้างตัวอย่าง</button>
+        </div>
+        <div id="lowResult"></div>
+        <div id="lowDl" style="display:none;margin-top:16px">
+          <div class="low-name">
+            <label>เลขลำดับไฟล์ (n)<input type="number" id="lowRunNo" min="1" value="1"></label>
+            <label>เลข Lot (k)<input type="number" id="lowLotNo" min="1" value="1"></label>
+            <div class="fo">ชื่อไฟล์: <span id="lowFname"></span><br>n = เลขถัดไปในโฟลเดอร์ 1.Accrue Done (0 สำหรับไฟล์ HEAD) · 1 Project ใช้ชื่อ Project แทน Lot</div>
+          </div>
+          <button type="button" class="bld" id="lowDlBtn">⬇ Download CSV</button> <span class="fo" id="lowSaved"></span>
         </div>
       </div>
     </div>
@@ -849,5 +901,6 @@ async function downloadExcel(){
   }
 }
 </script>
+<script src="lowcsv.js?v=20261208a"></script>
 <footer class="prtr-footer">OSInvoice Tools สำหรับทีม PRTR</footer>
 </body></html>
