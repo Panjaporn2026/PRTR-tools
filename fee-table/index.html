@@ -173,7 +173,7 @@
           <div class="field"><label>Update By</label><input type="text" id="fUpdateBy" placeholder="เช่น Naam"></div>
           <div class="field"><label>Start date</label><input type="date" id="fStart"></div>
           <div class="field"><label>End date <span class="inline-check"><input type="checkbox" id="fOpenEnd"> Open End</span></label><input type="date" id="fEnd"></div>
-          <div class="field"><label>Minimum Fee</label><input type="text" id="fMinFee"><small>ตัวเลข หรือ No</small></div>
+          <div class="field"><label>Minimum Fee</label><input type="text" id="fMinFee"><small>สัญญาไม่ระบุ = 0</small></div>
           <div class="field"><label>Condition group</label><input type="text" id="fGroup" list="groupList"><datalist id="groupList"></datalist></div>
         </div>
 
@@ -613,7 +613,7 @@
     const mfLine = lines.find((l) => /Minimum\s*fee|ค่าบริการขั้นต่ำ|ขั้นต่ำ/i.test(l));
     const mf = mfLine && mfLine.match(/(\d{1,3}(?:,\d{3})+|\d{3,6})\s*(?:THB|Baht|บาท)/i);
     if (mf) res.minFee = +mf[1].replace(/,/g, '');
-    else { res.minFee = 'No'; res.minFeeGuess = true; notes.push({ k: 'warn', t: 'สัญญาไม่ระบุ Minimum fee — ใส่ “No” (ยังไม่ยืนยันว่าควรเป็น No หรือ 0)' }); }
+    else { res.minFee = 0; notes.push({ k: 'info', t: 'สัญญาไม่ระบุ Minimum fee → ใส่ 0' }); }
     if (res.reim == null) { res.reim = 10; res.reimGuess = true; notes.push({ k: 'warn', t: 'หาบรรทัด Expense (reimbursement) ไม่เจอ — ใส่ 10% ไว้ก่อน ตรวจกับสัญญา' }); }
     return res;
   }
