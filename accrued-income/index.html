@@ -123,7 +123,7 @@ tfoot tr{background:var(--prtr-red-50);font-weight:700;}tfoot td{padding:5px 7px
         <button type="button" class="aig-tab" data-tab="low">2. LOW accrued EXP -02 (CSV)</button>
       </div>
       <div id="tabForm">
-      <div class="notice">ℹ️ อัปโหลดไฟล์ Detail of Invoice แล้วกด Download เพื่อรับไฟล์ Accrue Income ที่กรอกข้อมูลแล้ว — ใช้ Template Accrue Income มาตรฐานในตัว ไม่ต้องแนบเอง<br>• 1 บรรทัดมี Project เดียวเสมอ (ไฟล์ที่มีหลาย Project แยกให้อัตโนมัติ) · เลือกแยกบรรทัดเพิ่มได้จากคอลัมน์ในไฟล์ เช่น Company name, QT No. · ใช้ <b>Minimum Fee</b> อัตโนมัติเมื่อ Fee รวมทั้งไฟล์ต่ำกว่ายอดขั้นต่ำที่ระบุเหนือหัวตาราง · เกิน 29 บรรทัดได้ (เลื่อนแถว SUBTOTAL ลงให้)</div>
+      <div class="notice">ℹ️ อัปโหลดไฟล์ Detail of Invoice แล้วกด Download เพื่อรับไฟล์ Accrue Income ที่กรอกข้อมูลแล้ว — ใช้ฟอร์ม <b>Detail_Accrued_Form</b> (ชีต Accrue Income) ในตัว ไม่ต้องแนบเอง · ช่อง Company name ใช้ชื่อจาก Invoice — ตรวจกับชื่อเต็มใน SO ก่อนใช้ · ช่อง Detail เว้นว่างตามฟอร์ม<br>• 1 บรรทัดมี Project เดียวเสมอ (ไฟล์ที่มีหลาย Project แยกให้อัตโนมัติ) · เลือกแยกบรรทัดเพิ่มได้จากคอลัมน์ในไฟล์ เช่น Company name, QT No. · ใช้ <b>Minimum Fee</b> อัตโนมัติเมื่อ Fee รวมทั้งไฟล์ต่ำกว่ายอดขั้นต่ำที่ระบุเหนือหัวตาราง · เกิน 5 บรรทัดได้ (เลื่อนแถว SUBTOTAL ลงให้)</div>
       <h2>📂 อัปโหลดไฟล์</h2>
       <div>
         <div style="font-size:12px;font-weight:700;color:var(--prtr-primary-text);margin-bottom:6px;">Detail of Invoice <span style="color:var(--prtr-text-muted);font-weight:400;">(เลือกได้หลายไฟล์)</span></div>
@@ -396,195 +396,113 @@ function concat(parts) {
 // ══════════════════════════════════════════════════════
 //  PART 4: XLSX Writer — string-based (no namespace issues)
 // ══════════════════════════════════════════════════════
+// Writes the "Accrue Income" sheet of Detail_Accrued_Form (template.xlsx): headers rows 1-3, data
+// from row 4, SUBTOTAL row below the data block (row 9 = 5 lines). Only <sheetData> is patched —
+// the rest of the workbook is copied as is. More lines than the form has room for: the SUBTOTAL
+// row and everything below it move down. Mirrors scripts/fill_accrued.py of the detail-accrued-form
+// skill — change both together.
 async function buildOutputXlsx(templateBuf, selectedRows) {
   var enc = new TextEncoder();
-  dbg('--- buildOutputXlsx: '+selectedRows.length+' rows ---');
-
   var entries = parseZipEntries(templateBuf);
-  dbg('ZIP entries: '+Object.keys(entries).length);
-
-  // Find worksheet key
   var sheetKey = null;
-  Object.keys(entries).forEach(function(k){
-    if(/xl\/worksheets\/sheet\d+\.xml$/.test(k)) sheetKey = sheetKey||k;
-  });
-  if(!sheetKey) throw new Error('ไม่พบ worksheet ใน template');
-  dbg('sheet: '+sheetKey);
-
-  var sheetXml = await decompressEntry(entries[sheetKey], templateBuf);
-  dbg('sheetXml: '+sheetXml.length+' chars');
-  if(sheetXml.indexOf('<sheetData')<0) throw new Error('ไม่พบ <sheetData> ใน template');
+  try {
+    var wbX = await decompressEntry(entries['xl/workbook.xml'], templateBuf);
+    var rlX = await decompressEntry(entries['xl/_rels/workbook.xml.rels'], templateBuf);
+    var sm = /<sheet\b[^>]*name="Accrue Income"[^>]*r:id="([^"]+)"/.exec(wbX) || /<sheet\b[^>]*r:id="([^"]+)"/.exec(wbX);
+    var tm = new RegExp('Id="' + sm[1] + '"[^>]*Target="([^"]+)"').exec(rlX);
+    sheetKey = 'xl/' + tm[1].replace(/^\/?(xl\/)?/, '');
+  } catch (e) { sheetKey = null; }
+  if (!sheetKey || !entries[sheetKey]) Object.keys(entries).forEach(function(k){ if(!sheetKey && /^xl\/worksheets\/sheet\d+\.xml$/.test(k)) sheetKey = k; });
+  if (!sheetKey) throw new Error('ไม่พบ worksheet ใน template');
+  var x = await decompressEntry(entries[sheetKey], templateBuf);
+  var sd0 = x.indexOf('<sheetData'), sd1 = x.indexOf('</sheetData>');
+  if (sd0 < 0 || sd1 < 0) throw new Error('ไม่พบ <sheetData> ใน template');
+  var te = x.indexOf('>', sd0) + 1, pre = x.slice(0, te), body = x.slice(te, sd1), post = x.slice(sd1);
 
   function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
-  function mmyy(p){var m={jan:'01',feb:'02',mar:'03',apr:'04',may:'05',jun:'06',jul:'07',aug:'08',sep:'09',oct:'10',nov:'11',dec:'12'};var mt=(p||'').match(/([a-z]+)[\-\s]+(\d{4})/i);if(!mt)return'';return(m[mt[1].toLowerCase().slice(0,3)]||'00')+mt[2].slice(-2);}
-  function monthPayStr(p){var m={jan:'01',feb:'02',mar:'03',apr:'04',may:'05',jun:'06',jul:'07',aug:'08',sep:'09',oct:'10',nov:'11',dec:'12'};var n=parseFloat(p);if(!isNaN(n)&&n>40000&&n<60000){var dd=new Date((n-25569)*86400*1000);var mo=('0'+(dd.getUTCMonth()+1)).slice(-2);return '01/'+mo+'/'+String(dd.getUTCFullYear());}var mt=String(p||'').match(/([a-z]+)[\-\s]+(\d{4}|\d{2})/i);if(!mt)return p||'';var yr=mt[2].length===2?'20'+mt[2]:mt[2];return'01/'+(m[mt[1].toLowerCase().slice(0,3)]||'??')+'/'+yr;}
+  function fx2(v){return parseFloat((+v||0).toFixed(2));}
+  var MN={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+  function serialOf(p){var m=String(p||'').match(/([a-z]+)[\-\s]+(\d{4})/i);if(!m||!MN[m[1].toLowerCase().slice(0,3)])return null;return Date.UTC(+m[2],MN[m[1].toLowerCase().slice(0,3)]-1,1)/86400000+25569;}
 
-  var DS=5, MAXR=29;
-  var EtoAA=['E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','AA'];
+  var rowXml = {}, rowNums = [], rre = /<row\b[^>]*?\br="(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g, rm;
+  while ((rm = rre.exec(body)) !== null) { var rn = parseInt(rm[1]); rowXml[rn] = rm[0]; rowNums.push(rn); }
+  rowNums.sort(function(a,b){return a-b;});
+  var FIRST = 4, TOT = 0;
+  rowNums.forEach(function(r){ if(!TOT && r >= FIRST && rowXml[r].indexOf('SUBTOTAL(') >= 0) TOT = r; });
+  if (!TOT) throw new Error('ไม่พบแถว SUBTOTAL ใน template');
+  var CAP = TOT - FIRST, N = selectedRows.length, SHIFT = Math.max(0, N - CAP), LAST = FIRST + Math.max(N, CAP) - 1;
+  var tpl = rowXml[FIRST] || '<row r="' + FIRST + '">';
+  var openTag = tpl.match(/^<row\b[^>]*>/)[0].replace(/\/>$/, '>');
+  function rowOpen(r){ return openTag.replace(/\br="\d+"/, 'r="' + r + '"'); }
+  function st(c){ var m = new RegExp('<c r="' + c + FIRST + '"( s="\\d+")?').exec(tpl); return m && m[1] ? m[1] : ''; }
 
-  // ── Locate the sheetData region up front (needed before we can read row 5's own XML) ──
-  var sdStart=sheetXml.indexOf('<sheetData');
-  var sdEnd=sheetXml.indexOf('</sheetData>');
-  var sdTagEnd=sheetXml.indexOf('>',sdStart)+1;
-  var sdOpenTag=sheetXml.slice(sdStart,sdTagEnd);
-  var sdBody=sdEnd>=0?sheetXml.slice(sdTagEnd,sdEnd):'';
-  var pre=sheetXml.slice(0,sdStart);
-  var post=sdEnd>=0?sheetXml.slice(sdEnd+'</sheetData>'.length):'';
-
-  // ── Row 5 in the template already carries the intended look for every data row: a style
-  // index per column, plus live formulas for the derived columns (AE/AF/AG/AH/AI/AJ/AK — all
-  // pure same-row arithmetic off E:AD). Reuse both instead of emitting bare unstyled values,
-  // so generated rows actually look and behave like the template instead of plain numbers.
-  var row5Match=/<row\b[^>]*\br="5"[^>]*>([\s\S]*?)<\/row>/.exec(sdBody);
-  var row5Tpl={};
-  if(row5Match){
-    var cellRe=/<c\s+r="([A-Z]+)5"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, cm;
-    while((cm=cellRe.exec(row5Match[1]))!==null){
-      var sMatch=/\bs="(\d+)"/.exec(cm[2]);
-      var fMatch=cm[3]&&/<f[^>]*>([\s\S]*?)<\/f>/.exec(cm[3]);
-      row5Tpl[cm[1]]={style:sMatch?sMatch[1]:null, formula:fMatch?fMatch[1]:null};
-    }
-  }
-  dbg('row5 template columns captured: '+Object.keys(row5Tpl).length);
-
-  function styleAttr(col){var t=row5Tpl[col];return t&&t.style?' s="'+t.style+'"':'';}
-  function ncS(col,v,ri){var n=parseFloat((+v||0).toFixed(2));return '<c r="'+col+ri+'"'+styleAttr(col)+'><v>'+n+'</v></c>';}
-  function scS(col,v,ri){return '<c r="'+col+ri+'"'+styleAttr(col)+' t="inlineStr"><is><t>'+esc(v)+'</t></is></c>';}
-  function blankS(col,ri){return '<c r="'+col+ri+'"'+styleAttr(col)+'/>';}
-  // Re-anchor row 5's own formula (e.g. "SUM(E5:AD5)") onto row `ri` — every reference in these
-  // formulas is same-row, so retargeting every "<col>5" reference is sufficient and safe.
-  function formulaS(col,v,ri){
-    var t=row5Tpl[col], n=parseFloat((+v||0).toFixed(2));
-    if(!t||!t.formula) return ncS(col,v,ri);
-    var f=t.formula.replace(/([A-Z]{1,3})5\b/g,'$1'+ri);
-    return '<c r="'+col+ri+'"'+styleAttr(col)+'><f>'+esc(f)+'</f><v>'+n+'</v></c>';
-  }
-
-  // GL Income account code per template column (row 4 of ★LOW Accrued Income template)
-  var GL_COL={E:'41120102',F:'41120102A',G:'41120103',H:'41120104',I:'41120105',J:'41120106',K:'41120107',L:'41120108',M:'41120109',N:'41120110',O:'41120111',P:'41120112',Q:'41120113',R:'41120114',S:'41120115',T:'41120116',U:'41120117',V:'41120118',W:'41120119',X:'41120120',Y:'41120121',Z:'41120122',AA:'41120101'};
-  var COL_BY_GL={}; Object.keys(GL_COL).forEach(function(c){COL_BY_GL[GL_COL[c]]=c;});
-  // Logical field → GL Income code (per GL - update.xlsx Income/Cost crosswalk)
-  var FIELD_GL={sal:'41120102',ssf:'41120103',pvf:'41120104',hlth:'41120105',sev:'41120106',alwF:'41120107',oInc:'41120108',ot:'41120109',comm:'41120110',bon:'41120111',rimb:'41120112',inc:'41120113',chk:'41120114',tmp:'41120115',awd:'41120116',uni:'41120117',trvF:'41120118',trn:'41120119',evt:'41120120',alwNF:'41120121',oex:'41120122',fee:'41120101'};
-
-  // More lines than the template's 29 data rows (5-33): the total row and everything below it is
-  // shifted down instead of silently dropping the extra lines.
-  var SHIFT=Math.max(0,selectedRows.length-MAXR), LAST=DS+MAXR-1+SHIFT;
-  var newRows=[];
-  selectedRows.forEach(function(r,idx){
-    var ri=DS+idx;
-    var sal=+r.salary||0, ssf=+r.ssf||0, hlth=+r.health||0, pvf=+r.pvf||0,
-        alwF=+r.alwFix||0, ot=+r.ot||0, alwNF=+r.alwNonFix||0, fee=+r.fee||0,
-        comm=+r.commission||0, inc=+r.incentive||0;
-    var trvF=+r.travelFixed||0,rimb=+r.reimburse||0;
-    var bon=+r.bonus||0,awd=+r.awards||0,sev=+r.severance||0;
-    var chk=+r.checkup||0,uni=+r.uniform||0,evt=+r.eventRoom||0;
-    var trn=+r.training||0,oex=+r.otherExp||0,tmp=+r.tempSalary||0;
-    var oInc=+r.otherInc||0;
-    var memo=+r.memo||0;
-    var accInc=sal+alwF+ot+alwNF+comm+inc+trvF+rimb+bon+awd+sev+chk+uni+evt+trn+oex+tmp+oInc;
-    var totAcc=accInc+fee+ssf+pvf+hlth;
-    var totInc=accInc+ssf+pvf+hlth+fee;
-    var my=mmyy(r.period);
-    // Resolve each logical field's column via its GL Income code — not a hardcoded letter,
-    // so it can't silently drift out of sync with the template's row-4 GL codes again.
-    var fieldVals={sal:sal,ssf:ssf,pvf:pvf,hlth:hlth,sev:sev,alwF:alwF,oInc:oInc,ot:ot,comm:comm,bon:bon,rimb:rimb,inc:inc,chk:chk,tmp:tmp,awd:awd,uni:uni,trvF:trvF,trn:trn,evt:evt,alwNF:alwNF,oex:oex,fee:fee};
-    var cv={};
-    Object.keys(FIELD_GL).forEach(function(fld){var col=COL_BY_GL[FIELD_GL[fld]];if(col)cv[col]=(cv[col]||0)+fieldVals[fld];});
-    var numCells=EtoAA.map(function(c){return ncS(c,cv[c]||0,ri);}).join('');
-    // AB (Unearned Reim, GL 21710101A) is filled from the source file's "Memo" column when
-    // present (a column positioned right after Total Invoice Before Vat in real files) — per
-    // explicit user request. AC/AD (Unearned Purchase/Payroll) still aren't computed by this
-    // tool — left blank, same as an unfilled template row — but still styled so they don't stand
-    // out as unformatted.
-    var unearnedBlank=ncS('AB',memo,ri)+['AC','AD'].map(function(c){return blankS(c,ri);}).join('');
-    newRows.push('<row r="'+ri+'">'+
-      scS('A',monthPayStr(r.period),ri)+scS('B',r.project,ri)+scS('C',r.company,ri)+scS('D',r.detail,ri)+
-      numCells+unearnedBlank+
-      formulaS('AE',totInc,ri)+formulaS('AF',accInc,ri)+formulaS('AG',fee,ri)+formulaS('AH',ssf,ri)+
-      formulaS('AI',hlth,ri)+formulaS('AJ',0,ri)+formulaS('AK',totAcc,ri)+
-      scS('AL','Accrued Income',ri)+scS('AM','Normal cycle',ri)+scS('AN',r.period,ri)+
-      scS('AS','Accrued Income_'+my,ri)+scS('AT',' / Please approve accrue income '+my,ri)+
-    '</row>');
-  });
-  dbg('built '+newRows.length+' data rows (styled + formulas from template row 5)');
-
-  // Row 34 (grand total) is a fixed SUBTOTAL over E5:E33 etc. in the template — it already
-  // computes correctly no matter how many of rows 5-33 are filled, so it's kept byte-for-byte
-  // from the template instead of being regenerated.
-  var keptBefore=[], keptFrom34=[];
-  var rowRe=/(<row\b[^>]*>[\s\S]*?<\/row>)/g, rm;
-  while((rm=rowRe.exec(sdBody))!==null){
-    var rn=parseInt((rm[1].match(/\br="(\d+)"/)||[0,0])[1]);
-    if(rn<5) keptBefore.push(rm[1]);
-    else if(rn>=34) keptFrom34.push(rm[1]);
-  }
-  dbg('kept '+keptBefore.length+' header rows before, '+keptFrom34.length+' rows from the total row onward');
-  if(SHIFT){
-    // cached totals for the moved total row (Excel recalculates anyway via fullCalcOnLoad)
-    var colSum={}, vre=/<c r="([A-Z]+)\d+"[^>]*>(?:<f>[^<]*<\/f>)?<v>([^<]*)<\/v><\/c>/g, vm;
-    newRows.forEach(function(rw){vre.lastIndex=0;while((vm=vre.exec(rw))!==null){var nv=parseFloat(vm[2]);if(!isNaN(nv))colSum[vm[1]]=(colSum[vm[1]]||0)+nv;}});
-    keptFrom34=keptFrom34.map(function(s){
-      var r0=parseInt(s.match(/<row\b[^>]*\br="(\d+)"/)[1]), r1=r0+SHIFT;
-      s=s.replace(new RegExp('(<row\\b[^>]*\\br=")'+r0+'"'),'$1'+r1+'"');
-      s=s.replace(new RegExp('(<c r="[A-Z]+)'+r0+'"','g'),'$1'+r1+'"');
-      if(r0===34){
-        // the template uses one shared SUBTOTAL formula (E34:AK34) — write every cell's formula out
-        // explicitly so the moved row covers the enlarged data block (rows 5..LAST)
-        s=s.replace(/<c r="([A-Z]+)\d+"((?: s="\d+")?)>\s*<f\b[^>]*?(?:\/>|>[\s\S]*?<\/f>)\s*(?:<v>[^<]*<\/v>)?<\/c>/g,function(_,c,st){
-          return '<c r="'+c+r1+'"'+st+'><f>SUBTOTAL(9,'+c+DS+':'+c+LAST+')</f><v>'+(Math.round((colSum[c]||0)*100)/100)+'</v></c>';
-        });
-      }
-      return s;
+  var AMT = ['E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','AA','AB','AC','AD'];
+  // form column <- field (GL code in row 3 of the form)
+  var COL = {E:'salary',G:'ssf',H:'pvf',I:'health',J:'severance',K:'alwFix',L:'otherInc',M:'ot',N:'commission',O:'bonus',
+    P:'reimburse',Q:'incentive',R:'checkup',S:'tempSalary',T:'awards',U:'uniform',V:'travelFixed',W:'training',X:'eventRoom',
+    Y:'alwNonFix',Z:'otherExp',AA:'fee'};
+  var colSum = {};
+  function add(c, v){ colSum[c] = (colSum[c] || 0) + v; }
+  var out = [];
+  rowNums.forEach(function(r){ if (r < FIRST) out.push(rowXml[r]); });
+  selectedRows.forEach(function(r, i){
+    var ri = FIRST + i, cells = [], tot = 0, ser = serialOf(r.period);
+    cells.push(ser !== null ? '<c r="A' + ri + '"' + st('A') + '><v>' + ser + '</v></c>'
+                            : '<c r="A' + ri + '"' + st('A') + ' t="inlineStr"><is><t>' + esc(r.period) + '</t></is></c>');
+    cells.push('<c r="B' + ri + '"' + st('B') + ' t="inlineStr"><is><t>' + esc(r.project) + '</t></is></c>');
+    cells.push('<c r="C' + ri + '"' + st('C') + ' t="inlineStr"><is><t>' + esc(r.company) + '</t></is></c>');
+    cells.push('<c r="D' + ri + '"' + st('D') + '/>');
+    AMT.forEach(function(c){
+      if (c === 'F') { cells.push('<c r="F' + ri + '"' + st('F') + '/>'); return; }
+      var v = fx2(COL[c] ? r[COL[c]] : 0); tot += v; add(c, v);
+      cells.push('<c r="' + c + ri + '"' + st(c) + '><v>' + v + '</v></c>');
     });
-    pre=pre.replace(/<dimension ref="A1:([A-Z]+)(\d+)"/,function(_,c,n){return '<dimension ref="A1:'+c+(parseInt(n)+SHIFT)+'"';});
-    post=post.replace(/<autoFilter ref="([A-Z]+\d+):([A-Z]+)33"/,'<autoFilter ref="$1:$2'+LAST+'"');
+    tot = Math.round(tot * 100) / 100; add('AE', tot);
+    cells.push('<c r="AE' + ri + '"' + st('AE') + '><f>SUM(E' + ri + ':AD' + ri + ')</f><v>' + tot + '</v></c>');
+    out.push(rowOpen(ri) + cells.join('') + '</row>');
+  });
+  for (var ri = FIRST + N; ri <= LAST; ri++) {
+    out.push(rowOpen(ri) + ['A','B','C','D'].concat(AMT).map(function(c){ return '<c r="' + c + ri + '"' + st(c) + '/>'; }).join('')
+      + '<c r="AE' + ri + '"' + st('AE') + '><f>SUM(E' + ri + ':AD' + ri + ')</f><v>0</v></c></row>');
   }
-
-  var newSheetXml=pre+sdOpenTag+keptBefore.join('')+newRows.join('')+keptFrom34.join('')+'</sheetData>'+post;
-  dbg('newSheetXml: '+newSheetXml.length+' chars, row5 present:'+(newSheetXml.indexOf('<row r="5"')>=0));
-
-  // Rebuild ZIP. Drop xl/calcChain.xml (and its two references) rather than trying to keep it
-  // in sync: it's just a calculation-order cache Excel rebuilds on its own, but a STALE one that
-  // references rows we removed/regenerated is exactly what triggered Excel's "we found a problem
-  // with some content" repair prompt. Also force a full recalc on open (fullCalcOnLoad) so the
-  // preserved SUBTOTAL row (and every generated formula) shows live numbers immediately instead
-  // of the template's stale cached zeros.
-  var zipFiles=[];
-  var names=Object.keys(entries);
-  for(var i=0;i<names.length;i++){
-    var nm=names[i];
-    if(nm==='xl/calcChain.xml') continue;
-    var data;
-    if(nm===sheetKey){
-      data=enc.encode(newSheetXml);
-    } else if(nm==='[Content_Types].xml'){
-      var ct=await decompressEntry(entries[nm],templateBuf);
-      ct=ct.replace(/<Override[^>]*PartName="\/xl\/calcChain\.xml"[^>]*\/>/,'');
-      data=enc.encode(ct);
-    } else if(nm==='xl/_rels/workbook.xml.rels'){
-      var rels=await decompressEntry(entries[nm],templateBuf);
-      rels=rels.replace(/<Relationship[^>]*Target="calcChain\.xml"[^>]*\/>/,'');
-      data=enc.encode(rels);
-    } else if(nm==='xl/workbook.xml'){
-      var wbXml=await decompressEntry(entries[nm],templateBuf);
-      if(/<calcPr\b[^>]*\/>/.test(wbXml)){
-        wbXml=wbXml.replace(/<calcPr\b([^>]*)\/>/,function(_,attrs){
-          return /fullCalcOnLoad=/.test(attrs)
-            ? '<calcPr'+attrs.replace(/fullCalcOnLoad="[^"]*"/,'fullCalcOnLoad="1"')+'/>'
-            : '<calcPr'+attrs+' fullCalcOnLoad="1"/>';
-        });
-      } else {
-        wbXml=wbXml.replace('</workbook>','<calcPr fullCalcOnLoad="1"/></workbook>');
-      }
-      data=enc.encode(wbXml);
-    } else {
-      data=await decompressEntryBytes(entries[nm],templateBuf);
+  rowNums.forEach(function(r){
+    if (r < TOT) return;
+    var s = rowXml[r], r1 = r + SHIFT;
+    if (SHIFT) {
+      s = s.replace(/^(<row\b[^>]*?\br=")\d+"/, '$1' + r1 + '"');
+      s = s.replace(new RegExp('(<c r="[A-Z]+)' + r + '"', 'g'), '$1' + r1 + '"');
     }
-    zipFiles.push({name:nm, data:data});
+    if (r === TOT) {
+      // the form uses one shared SUBTOTAL formula — write every cell's formula out explicitly
+      s = s.replace(/<c r="([A-Z]+)\d+"((?: s="\d+")?)>\s*<f\b[^>]*?(?:\/>|>[\s\S]*?<\/f>)\s*(?:<v>[^<]*<\/v>)?<\/c>/g, function(_, c, a){
+        return '<c r="' + c + r1 + '"' + a + '><f>SUBTOTAL(9,' + c + FIRST + ':' + c + LAST + ')</f><v>' + (Math.round((colSum[c] || 0) * 100) / 100) + '</v></c>';
+      });
+    }
+    out.push(s);
+  });
+  if (SHIFT) pre = pre.replace(/<dimension ref="A1:([A-Z]+)(\d+)"/, function(_, c, n){ return '<dimension ref="A1:' + c + (parseInt(n) + SHIFT) + '"'; });
+  var sheetXml = pre + out.join('') + post;
+
+  // Drop xl/calcChain.xml (stale calc chain -> Excel "We found a problem with some content") and
+  // force a full recalculation on open.
+  var zipFiles = [], names = Object.keys(entries);
+  for (var i = 0; i < names.length; i++) {
+    var nm = names[i], data;
+    if (nm === 'xl/calcChain.xml') continue;
+    if (nm === sheetKey) data = enc.encode(sheetXml);
+    else if (nm === '[Content_Types].xml') data = enc.encode((await decompressEntry(entries[nm], templateBuf)).replace(/<Override[^>]*PartName="\/xl\/calcChain\.xml"[^>]*\/>/, ''));
+    else if (nm === 'xl/_rels/workbook.xml.rels') data = enc.encode((await decompressEntry(entries[nm], templateBuf)).replace(/<Relationship[^>]*Target="calcChain\.xml"[^>]*\/>/, ''));
+    else if (nm === 'xl/workbook.xml') {
+      var w = await decompressEntry(entries[nm], templateBuf);
+      if (SHIFT) w = w.replace(/('Accrue Income'!\$A\$\d+:\$[A-Z]+\$)(\d+)/, '$1' + LAST);
+      w = /<calcPr\b[^>]*\/>/.test(w)
+        ? w.replace(/<calcPr\b([^>]*)\/>/, function(_, at){ return /fullCalcOnLoad=/.test(at) ? '<calcPr' + at.replace(/fullCalcOnLoad="[^"]*"/, 'fullCalcOnLoad="1"') + '/>' : '<calcPr' + at + ' fullCalcOnLoad="1"/>'; })
+        : w.replace('</workbook>', '<calcPr fullCalcOnLoad="1"/></workbook>');
+      data = enc.encode(w);
+    } else data = await decompressEntryBytes(entries[nm], templateBuf);
+    zipFiles.push({name: nm, data: data});
   }
-  var result=buildZip(zipFiles);
-  dbg('output ZIP: '+result.length+' bytes');
-  return result;
+  return buildZip(zipFiles);
 }
 
 // ══════════════════════════════════════════════════════
@@ -952,7 +870,7 @@ function getRows(){
 function fmt(n){return(!n||isNaN(n))?'-':parseFloat(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
 function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function mmyyFn(p){var m={jan:'01',feb:'02',mar:'03',apr:'04',may:'05',jun:'06',jul:'07',aug:'08',sep:'09',oct:'10',nov:'11',dec:'12'};var mt=p.match(/([a-z]+)[\-\s]+(\d{4})/i);if(!mt)return'';return(m[mt[1].toLowerCase().slice(0,3)]||'00')+mt[2].slice(-2);}
-function outFname(rows){var projs=[...new Set(rows.map(function(r){return r.project;}).filter(Boolean))];var periods=[...new Set(files.map(function(f){return mmyyFn(f.period);}).filter(Boolean))];return'★LOW Accrued Income EXP -02_Form_'+(projs.join('_')||'MULTI')+(periods.length?'_'+periods.join('_'):'')+'.xlsx';}
+function outFname(rows){var projs=[...new Set(rows.map(function(r){return r.project;}).filter(Boolean))];var M={jan:'01',feb:'02',mar:'03',apr:'04',may:'05',jun:'06',jul:'07',aug:'08',sep:'09',oct:'10',nov:'11',dec:'12'};var periods=[...new Set(files.map(function(f){var m=String(f.period||'').match(/([a-z]+)[\-\s]+(\d{4})/i);return m&&M[m[1].toLowerCase().slice(0,3)]?M[m[1].toLowerCase().slice(0,3)]+m[2]:'';}).filter(Boolean))];return'Detail_Accrued_Form_'+(projs.join('_')||'MULTI')+(periods.length?'_'+periods.join('_'):'')+'.xlsx';}
 
 function render(){
   document.getElementById('invChips').innerHTML=files.map(function(f,i){
@@ -972,14 +890,14 @@ function renderGB(){var card=document.getElementById('groupCard');if(!files.leng
   document.getElementById('gbGrid').innerHTML=defs.map(function(g){var en=!!avail[g.key],ch=groupByState[g.key]&&en;return'<label class="cbi'+(en?'':' dis')+'"><input type="checkbox"'+(en?'':' disabled')+(ch?' checked':'')+' data-k="'+esc(g.key).replace(/"/g,'&quot;')+'" onchange="toggleGroup(this.dataset.k,this.checked)">'+esc(g.label)+(cnt[g.key]?' <span style="color:var(--prtr-text-muted)">('+cnt[g.key]+')</span>':'')+'</label>';}).join('');
   var rows=getRows();var ag=defs.filter(function(g){return groupByState[g.key];});
   var multiProj=files.some(function(f){return f.projects.length>1;});
-  document.getElementById('rc').innerHTML='จะสร้าง <strong>'+rows.length+' row</strong>'+(ag.length?' (แยกตาม: '+ag.map(function(g){return esc(g.label);}).join(', ')+')':'')+(multiProj?' · ไฟล์ที่มีหลาย Project แยกตาม Project ให้อัตโนมัติ':'')+(ag.some(isCompanyDef)?' · ช่อง Company name ใช้ชื่อบริษัทของแต่ละบรรทัด':'')+(rows.length>29?' · เกิน 29 บรรทัด ระบบจะเลื่อนแถว SUBTOTAL ลงให้':'');}
+  document.getElementById('rc').innerHTML='จะสร้าง <strong>'+rows.length+' row</strong>'+(ag.length?' (แยกตาม: '+ag.map(function(g){return esc(g.label);}).join(', ')+')':'')+(multiProj?' · ไฟล์ที่มีหลาย Project แยกตาม Project ให้อัตโนมัติ':'')+(ag.some(isCompanyDef)?' · ช่อง Company name ใช้ชื่อบริษัทของแต่ละบรรทัด':'')+(rows.length>5?' · เกิน 5 บรรทัด (ที่ว่างในฟอร์ม) ระบบจะเลื่อนแถว SUBTOTAL ลงให้':'');}
 function toggleGroup(k,v){groupByState[k]=v;rowSelected={};renderGB();renderPreview();renderDl();}
 function selAll(checked){document.querySelectorAll('.rcb').forEach(function(cb){cb.checked=checked;rowSelected[cb.dataset.rk]=checked;cb.closest('tr').classList.toggle('off',!checked);});updateFoot();updateSS();renderDl();}
 function onCbChange(cb){var k=cb.dataset.rk;rowSelected[k]=cb.checked;cb.closest('tr').classList.toggle('off',!cb.checked);var cbs=document.querySelectorAll('.rcb');var all=Array.from(cbs).every(function(c){return c.checked;});var none=Array.from(cbs).every(function(c){return!c.checked;});var sa=document.getElementById('selAll');sa.checked=all;sa.indeterminate=!all&&!none;updateFoot();updateSS();renderDl();}
 function updateFoot(){var rows=getRows().filter(function(r){return rowSelected[r.rowKey]!==false;});var ft=document.getElementById('pf');if(!rows.length){ft.style.display='none';return;}ft.style.display='';var s=[rows.reduce(function(a,r){return a+r.count;},0),rows.reduce(function(a,r){return a+r.salary;},0),rows.reduce(function(a,r){return a+r.ssf;},0),rows.reduce(function(a,r){return a+r.pvf;},0),rows.reduce(function(a,r){return a+r.health;},0),rows.reduce(function(a,r){return a+r.checkup;},0),rows.reduce(function(a,r){return a+r.alwFix;},0),rows.reduce(function(a,r){return a+r.otherInc;},0),rows.reduce(function(a,r){return a+r.ot;},0),rows.reduce(function(a,r){return a+r.commission;},0),rows.reduce(function(a,r){return a+r.incentive;},0),rows.reduce(function(a,r){return a+r.bonus;},0),rows.reduce(function(a,r){return a+r.alwNonFix;},0),rows.reduce(function(a,r){return a+r.fee;},0),rows.reduce(function(a,r){return a+r.totalInv;},0)];['f0','f1','f2','f3','f4','f5','f6','f7','f8','f9','f10','f11','f12','f13'].forEach(function(id,i){document.getElementById(id).textContent=i===0?s[0]:fmt(s[i]);});}
 function updateSS(){var rows=getRows();var sel=rows.filter(function(r){return rowSelected[r.rowKey]!==false;}).length;document.getElementById('ss').innerHTML='เลือก <strong>'+sel+' / '+rows.length+'</strong> แถว';}
 function renderPreview(){var card=document.getElementById('previewCard');if(!files.length){card.style.display='none';return;}card.style.display='block';var rows=getRows();var tb=document.getElementById('pb');if(!rows.length){tb.innerHTML='<tr><td colspan="14" class="nd">ไม่มีข้อมูล</td></tr>';return;}rows.forEach(function(r){if(rowSelected[r.rowKey]===undefined)rowSelected[r.rowKey]=true;});tb.innerHTML=rows.map(function(r){var sel=rowSelected[r.rowKey]!==false;var calcTot=r.salary+r.alwFix+r.alwNonFix+r.ot+r.commission+r.incentive+r.travelFixed+r.reimburse+r.bonus+r.awards+r.severance+r.checkup+r.uniform+r.eventRoom+r.training+r.otherExp+r.tempSalary+r.otherInc+r.ssf+r.pvf+r.health+r.fee;var diff=Math.abs(calcTot-r.totalInv);return'<tr'+(sel?'':' class="off"')+'><td style="text-align:center"><input type="checkbox" class="rcb" data-rk="'+esc(r.rowKey)+'"'+(sel?' checked':'')+' onchange="onCbChange(this)" style="cursor:pointer;accent-color:var(--prtr-primary-text)"></td><td>'+esc(r.company)+' / '+esc(r.detail)+'</td><td class="n">'+r.count+'</td><td class="n">'+fmt(r.salary)+'</td><td class="n">'+fmt(r.ssf)+'</td><td class="n">'+fmt(r.pvf)+'</td><td class="n">'+fmt(r.health)+'</td><td class="n">'+fmt(r.checkup)+'</td><td class="n">'+fmt(r.alwFix)+'</td><td class="n">'+fmt(r.otherInc)+'</td><td class="n">'+fmt(r.ot)+'</td><td class="n">'+fmt(r.commission)+'</td><td class="n">'+fmt(r.incentive)+'</td><td class="n">'+fmt(r.bonus)+'</td><td class="n">'+fmt(r.alwNonFix)+'</td><td class="n">'+fmt(r.fee)+'</td><td class="n">'+fmt(r.totalInv)+'</td><td class="'+(diff>1?'w':'ok')+'">'+(diff>1?'⚠':'✓')+'</td></tr>';}).join('');updateFoot();updateSS();}
-function renderDl(){var card=document.getElementById('dlCard');if(!files.length){card.style.display='none';return;}card.style.display='block';var rows=getRows().filter(function(r){return rowSelected[r.rowKey]!==false;});var hasT=!!templateBuf;document.getElementById('fo').textContent=rows.length&&hasT?outFname(rows):(hasT?'':'⚠ กรุณาอัปโหลด Template ด้วย');var btn=document.getElementById('btnDl');btn.disabled=!rows.length||!hasT;btn.textContent=!hasT?'⬇ รอ Template...':rows.length?'⬇ Download Accrued Income Form':'⬇ ยังไม่ได้เลือกแถว';}
+function renderDl(){var card=document.getElementById('dlCard');if(!files.length){card.style.display='none';return;}card.style.display='block';var rows=getRows().filter(function(r){return rowSelected[r.rowKey]!==false;});var hasT=!!templateBuf;document.getElementById('fo').textContent=rows.length&&hasT?outFname(rows):(hasT?'':'⚠ กรุณาอัปโหลด Template ด้วย');var btn=document.getElementById('btnDl');btn.disabled=!rows.length||!hasT;btn.textContent=!hasT?'⬇ รอ Template...':rows.length?'⬇ Download Detail Accrued Form':'⬇ ยังไม่ได้เลือกแถว';}
 
 // ── Download ─────────────────────────────────
 async function downloadExcel(){
