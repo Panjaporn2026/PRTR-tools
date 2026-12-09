@@ -66,20 +66,27 @@ function guessZipFromAddress(address) {
 function buildInvoiceRecord(invoice, docNum, lookups, sample) {
   var warnings = [];
   var lookup = lookupCustomer(lookups.customerMap, invoice.invoiceSentTo);
-  if (!lookup.found) {
+  var prev = null, pc = lookups.prevCustomers;
+  if (!lookup.found && pc) {
+    prev = pc.byProject.get(normText(invoice.projectCodeSap).toUpperCase()) || pc.byName.get(normText(invoice.invoiceSentTo).toUpperCase()) || null;
+    if (prev) warnings.push('ไม่พบลูกค้า "' + invoice.invoiceSentTo + '" ใน OUTSOURCE -- ใช้ข้อมูลลูกค้าจากชีต Head เดิม: ' + prev.code + ' ' + prev.name + ' (invoice ' + invoice.groupKey + ') กรุณาตรวจสอบ');
+  }
+  if (!lookup.found && !prev) {
     var suggestion = lookup.candidates.length
       ? ' -- ใกล้เคียง: ' + lookup.candidates.slice(0, 3).map(function (c) { return c.name; }).join(', ')
       : ' -- ไม่พบชื่อใกล้เคียงเลยใน OUTSOURCE';
     warnings.push('ไม่พบลูกค้า "' + invoice.invoiceSentTo + '" ใน OUTSOURCE แบบตรงเป๊ะ (invoice ' + invoice.groupKey + ')' + suggestion);
   }
-  var customer = lookup.found ? lookup.customer : { name: invoice.invoiceSentTo, code: '', taxId: '', address: '', paymentDueName: '' };
+  var customer = lookup.found ? lookup.customer
+    : prev ? { name: prev.name, code: prev.code, taxId: prev.taxId, address: prev.address, paymentDueName: '' }
+    : { name: invoice.invoiceSentTo, code: '', taxId: '', address: '', paymentDueName: '' };
 
   var period = parsePeriod(invoice.period);
   var docDate = ymd(period.year, period.month, lastDayOfMonth(period.year, period.month));
   var bookMonth = pad2(period.month) + String(period.year).slice(-2);
   var bookYear = String(period.year);
 
-  var creditDays = resolveCreditTermDays(customer.paymentDueName);
+  var creditDays = prev ? prev.creditDays : resolveCreditTermDays(customer.paymentDueName);
   var docDueDate;
   if (creditDays == null) {
     warnings.push('เงื่อนไข credit term "' + customer.paymentDueName + '" ของลูกค้า "' + customer.name + '" ไม่ใช่รูปแบบ "N Days" -- กรุณาคำนวณ/กรอก Due Date เองสำหรับ invoice ' + invoice.groupKey);
@@ -90,7 +97,7 @@ function buildInvoiceRecord(invoice, docNum, lookups, sample) {
     docDueDate = ymd(due.getFullYear(), due.getMonth() + 1, due.getDate());
   }
 
-  var paymentGroupCode = lookups.paymentGroupMap.byName.get(String(customer.paymentDueName).toUpperCase());
+  var paymentGroupCode = prev ? prev.paymentGroupCode : lookups.paymentGroupMap.byName.get(String(customer.paymentDueName).toUpperCase());
   if (paymentGroupCode == null) {
     warnings.push('ไม่พบรหัส Group credit term สำหรับ "' + customer.paymentDueName + '" ในชีตคู่มือ (invoice ' + invoice.groupKey + ')');
     paymentGroupCode = '';
@@ -104,10 +111,10 @@ function buildInvoiceRecord(invoice, docNum, lookups, sample) {
     ? round2(invoice.totalBeforeVat)
     : round2(invoice.lines.reduce(function (s, l) { return s + round2(l.amount * 1.07); }, 0));
 
-  var zip = guessZipFromAddress(customer.address);
+  var zip = (prev && prev.zip) || guessZipFromAddress(customer.address);
   if (!zip) warnings.push('ไม่พบรหัสไปรษณีย์จากที่อยู่ลูกค้า "' + customer.name + '" -- กรุณากรอกเอง (invoice ' + invoice.groupKey + ')');
 
-  var itemDescription = "PRTR Group Public Company Limited's outsourcing service fee as follows:\nMonth: " + MONTH_NAMES_EN[period.month - 1] + ' ' + period.year + '.';
+  var itemDescription = "PRTR Group Public Company Limited's outsourcing service fee as follows:\r\nMonth: " + MONTH_NAMES_EN[period.month - 1] + ' ' + period.year + '.';
 
   var headValues = {};
   headValues[HEAD_COL.DocNum] = { type: 'num', value: docNum };
@@ -123,7 +130,8 @@ function buildInvoiceRecord(invoice, docNum, lookups, sample) {
   headValues[HEAD_COL.FederalTaxID] = { type: 'text', value: customer.taxId };
   headValues[HEAD_COL.PayToCode] = { type: 'text', value: sample.payToCode || 'Head Office' };
   headValues[HEAD_COL.Address] = { type: 'text', value: customer.address };
-  headValues[HEAD_COL.Address2] = { type: 'text', value: customer.address };
+  headValues[HEAD_COL.Address2] = { type: 'text', value: prev && prev.address2 ? prev.address2 : customer.address };
+  if (prev && prev.phone) headValues[HEAD_COL.Telephone] = { type: 'text', value: prev.phone };
   headValues[HEAD_COL.ContactPerson] = { type: 'text', value: invoice.lineManager || '' };
   headValues[HEAD_COL.ItemDescription] = { type: 'text', value: itemDescription };
   headValues[HEAD_COL.BookMonth] = { type: 'text', value: bookMonth };

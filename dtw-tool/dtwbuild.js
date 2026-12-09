@@ -250,7 +250,7 @@ function dbCp874(text, replaced) {
 function dbTxtValue(v) {
   if (v == null) return '';
   if (typeof v === 'number') return String(dgRound2(v));
-  return String(v);
+  return String(v).replace(/\r?\n/g, '\r\n');   // ไฟล์ txt ที่ SAP รับได้จริงขึ้นบรรทัดในช่อง U_Email2 ด้วย CRLF
 }
 function buildDTWTxt(part, rows) {
   var replaced = {};

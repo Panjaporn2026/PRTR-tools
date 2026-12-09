@@ -96,13 +96,42 @@ async function loadTemplate(file) {
     state.templateBuf = buf;
     state.templateWb = wb;
     state.templateSst = sst;
-    state.lookups = { costIncomeMap: costIncomeMap, seriesTable: seriesTable, vatCodeTable: vatCodeTable, paymentGroupMap: paymentGroupMap, customerMap: customerMap };
+    var prevCustomers = await buildPrevCustomers(wb, sst);
+    state.lookups = { costIncomeMap: costIncomeMap, seriesTable: seriesTable, vatCodeTable: vatCodeTable, paymentGroupMap: paymentGroupMap, customerMap: customerMap, prevCustomers: prevCustomers };
 
-    setStatus(statusEl, '✅ อ่าน template สำเร็จ — พบตาราง Cost→Income ' + costIncomeMap.size + ' รายการ, ลูกค้าใน OUTSOURCE ' + customerMap.size + ' ราย', 'ms-ok');
+    setStatus(statusEl, '✅ อ่าน template สำเร็จ — พบตาราง Cost→Income ' + costIncomeMap.size + ' รายการ, ลูกค้าใน OUTSOURCE ' + customerMap.size + ' ราย' +
+      (prevCustomers.count ? ', ข้อมูลลูกค้าจากชีต Head เดิม ' + prevCustomers.count + ' ราย (ใช้เมื่อหาใน OUTSOURCE ไม่เจอ)' : ''), 'ms-ok');
     enableSection('glSection');
   } catch (err) {
     setStatus(statusEl, '❌ ' + err.message, 'ms-err');
   }
+}
+
+// ข้อมูลลูกค้าจากแถวที่กรอกแล้วในชีต Head/Line ของ template (DTW เดือนก่อน) -- ใช้สำรองเมื่อหาใน
+// OUTSOURCE ไม่เจอ จับคู่ด้วย ProjectCode ของ Line (หรือ CardName)
+async function buildPrevCustomers(wb, sst) {
+  var out = { byProject: new Map(), byName: new Map(), count: 0 };
+  try {
+    if (!wb.sheets['Head'] || !wb.sheets['Line'] || typeof dbReadHL !== 'function') return out;
+    var head = dbReadHL(await getSheetXml(wb, 'Head'), sst), line = dbReadHL(await getSheetXml(wb, 'Line'), sst);
+    var projByDoc = {};
+    line.data.forEach(function (r) { var k = String(r.vals.ParentKey); if (r.vals.ProjectCode && !(k in projByDoc)) projByDoc[k] = normText(r.vals.ProjectCode).toUpperCase(); });
+    head.data.forEach(function (r) {
+      var v = r.vals; if (!normText(v.CardCode)) return;
+      var raw = function (x) { return x == null ? '' : String(x).trim(); };   // ที่อยู่ต้องคงช่องว่างตามต้นฉบับ
+      var d1 = dbParseYmd(String(v.DocDate)), d2 = dbParseYmd(String(v.DocDueDate));
+      var c = {
+        code: normText(v.CardCode), name: normText(v.CardName), taxId: normText(v.FederalTaxID), address: raw(v.Address),
+        address2: raw(v.U_Address), phone: normText(v.U_Telephone), zip: normText(v.U_KN_ZipCode), paymentGroupCode: normText(v.PaymentGroupCode),
+        creditDays: d1 && d2 ? Math.round((d2 - d1) / 86400000) : null
+      };
+      var pk = projByDoc[String(v.DocNum)];
+      if (pk && !out.byProject.has(pk)) out.byProject.set(pk, c);
+      var nk = c.name.toUpperCase();
+      if (!out.byName.has(nk)) { out.byName.set(nk, c); out.count++; }
+    });
+  } catch (e) { /* template ไม่มีแถวตัวอย่าง -- ใช้ OUTSOURCE อย่างเดียว */ }
+  return out;
 }
 
 // ── Step 2: GL_Invoice (multi) ───────────────────────────────────────────────────────────────
