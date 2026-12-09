@@ -45,14 +45,22 @@ function dbReadHL(xml, sst) {
   return { model: model, cols: cols, letterOf: letterOf, data: data, hdrText: hdrText, sample: byRow[4] || data.length && byRow[data[0].rowNum] || null };
 }
 
-async function readDTWTemplate(buf, fileName) {
+async function readDTWTemplate(buf, fileName, opts) {
+  opts = opts || {};
   var wb = await loadWorkbook(buf), sst = await getSharedStrings(wb);
   if (!wb.sheets['Head'] || !wb.sheets['Line']) throw new Error('ไฟล์นี้ไม่มีชีต Head / Line — ต้องเป็นไฟล์ DTW เดือนก่อน');
+  var remembered = opts.remember && typeof dmRememberFromWorkbook === 'function' ? await dmRememberFromWorkbook(wb, sst) : null;
   var head = dbReadHL(await getSheetXml(wb, 'Head'), sst), line = dbReadHL(await getSheetXml(wb, 'Line'), sst);
+  var fileHeads = head.data.length;
+  if (typeof dmVirtualRows === 'function') {   // ลูกค้าที่ไม่มีใบในไฟล์นี้ -> ใช้ใบล่าสุดที่จำไว้ในเบราว์เซอร์
+    var have = {}; head.data.forEach(function (r) { have[String(r.vals.CardCode || '').trim()] = true; });
+    var mem = dmVirtualRows(have);
+    head.data = head.data.concat(mem.heads); line.data = line.data.concat(mem.lines);
+  }
   ['DocNum', 'DocDate', 'CardCode', 'NumAtCard', 'DocTotal', 'Series'].forEach(function (f) { if (!head.letterOf[f]) throw new Error('ชีต Head ไม่มีคอลัมน์ ' + f); });
   ['ParentKey', 'LineNum', 'Price', 'AccountCode'].forEach(function (f) { if (!line.letterOf[f]) throw new Error('ชีต Line ไม่มีคอลัมน์ ' + f); });
-  if (!head.data.length) throw new Error('ชีต Head ไม่มีข้อมูลเดือนก่อนให้คัดค่า (TaxID/ที่อยู่/ธนาคาร) — ใช้ไฟล์ DTW ที่กรอกแล้วของเดือนก่อน');
-  var tpl = { fileName: fileName, wb: wb, sst: sst, head: head, line: line };
+  if (!head.data.length) throw new Error('ยังไม่มีข้อมูลลูกค้าให้คัดค่า (CardCode/TaxID/ที่อยู่/ธนาคาร) — อัปโหลดไฟล์ DTW ที่กรอกแล้วของลูกค้านี้สักเดือน (ครั้งเดียว ระบบจะจำไว้ในเบราว์เซอร์)');
+  var tpl = { fileName: fileName, wb: wb, sst: sst, head: head, line: line, fileHeads: fileHeads, remembered: remembered };
   tpl.d = dbDerive(tpl);
   return tpl;
 }

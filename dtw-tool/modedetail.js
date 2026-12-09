@@ -44,18 +44,30 @@
   // ══════════ โหมด Detail ══════════
   var S = { tpl: null, det: null, key: '', profile: null, old: [], oldSel: {}, oldPO: {}, built: null };
 
+  async function useTpl(buf, name, isUser) {
+    var t = await readDTWTemplate(buf, name, { remember: isUser });
+    if (!isUser && S.tpl && S.tpl.isUser) return;        // ผู้ใช้อัปโหลดเองระหว่างโหลดแม่แบบ -> ใช้ของผู้ใช้
+    t.isUser = isUser; S.tpl = t;
+    var d = S.tpl.d, cards = Object.keys(d.cards);
+    var memNote = '<div style="font-size:12px;color:#666;margin-top:4px">' + h(dmStatusText()) + ' <a href="#" onclick="clearDtwMemory();return false" style="color:#999">ล้างข้อมูลที่จำไว้</a></div>';
+    status($('dTplStatus'), (isUser ? '✅ ' + h(name) + ' — ใบในไฟล์ ' + S.tpl.fileHeads + ' ใบ' : '✅ ใช้แม่แบบในเว็บ + ข้อมูลลูกค้าที่จำไว้ (อัปโหลดไฟล์ DTW เดือนก่อนแทนได้ ไม่บังคับ)') +
+      ', ลูกค้า ' + cards.length + ' ราย' + (cards.length <= 12 ? ' (' + cards.map(function (c) { return h(c + ' ' + d.cards[c].name); }).join(', ') + ')' : '') +
+      '<br>Series Vat ' + h(d.seriesVat || '-') + ' · Memo ' + h(d.seriesMemo || '(ไม่มีใบ Memo)') + ' · บัญชี Memo ' + h(d.memoAccount || '-') +
+      (S.tpl.remembered && (S.tpl.remembered.outsource || S.tpl.remembered.cards) ? '<br>💾 จำข้อมูลจากไฟล์นี้ไว้ในเบราว์เซอร์แล้ว — ครั้งหน้าไม่ต้องอัปโหลดอีก' : '') + memNote, 'ms-ok');
+    $('dDetSection').classList.remove('disabled');
+    afterLoad();
+  }
   wire('dTplDrop', 'dTplInput', async function (files) {
     var f = files[0]; if (!f) return;
     try {
       status($('dTplStatus'), '⏳ กำลังอ่าน...', '');
-      S.tpl = await readDTWTemplate(await ab(f), f.name);
-      var d = S.tpl.d, cards = Object.keys(d.cards);
-      status($('dTplStatus'), '✅ ' + h(f.name) + ' — ใบเดือนก่อน ' + S.tpl.head.data.length + ' ใบ, ลูกค้า ' + cards.length + ' ราย (' + cards.map(function (c) { return h(c + ' ' + d.cards[c].name); }).join(', ') + ')' +
-        '<br>Series Vat ' + h(d.seriesVat || '-') + ' · Memo ' + h(d.seriesMemo || '(ไม่มีใบ Memo ในไฟล์เดือนก่อน)') + ' · บัญชี Memo ' + h(d.memoAccount || '-'), 'ms-ok');
-      $('dDetSection').classList.remove('disabled');
-      afterLoad();
+      await useTpl(await ab(f), f.name, true);
     } catch (e) { S.tpl = null; status($('dTplStatus'), '❌ ' + h(e.message), 'ms-err'); }
   });
+  (async function () {   // แม่แบบในเว็บ + ข้อมูลลูกค้าที่จำไว้ -- โหลดอัตโนมัติ
+    try { await useTpl(await dmFetchTemplate(), '', false); }
+    catch (e) { if (!S.tpl) status($('dTplStatus'), 'ℹ️ ' + h(e.message), 'ms-warn'); }
+  })();
 
   wire('dDetDrop', 'dDetInput', async function (files) {
     var f = files[0]; if (!f) return;

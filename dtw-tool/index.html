@@ -147,9 +147,9 @@
       <!-- ════════ โหมด: จาก Detail (สูตร GL) ════════ -->
       <div id="modeDetail">
         <div class="mapping-section">
-          <div class="mapping-title">1️⃣ ไฟล์ DTW เดือนก่อน (ใช้เป็น template)</div>
-          <div class="mapping-desc">เช่น DTW_SIEMENS_October2026.xlsx ที่กรอกแล้ว — ใช้คัดรูปแบบไฟล์ และค่าของลูกค้าแต่ละ CardCode (TaxID, ที่อยู่, ธนาคาร, เครดิตเทอม, Series) ชีตอื่นไม่แก้ไข</div>
-          <div class="mapping-drop" id="dTplDrop" style="margin-top:10px">📂 คลิกหรือลากไฟล์ DTW เดือนก่อนมาวาง</div>
+          <div class="mapping-title">1️⃣ ไฟล์ DTW เดือนก่อน (ไม่บังคับ)</div>
+          <div class="mapping-desc">ใช้แม่แบบในเว็บ + ข้อมูลลูกค้าที่จำไว้ในเบราว์เซอร์ให้อัตโนมัติ — ลูกค้าที่ยังไม่เคยจำ ให้อัปโหลดไฟล์ DTW ที่กรอกแล้วของลูกค้านั้นครั้งเดียว (เช่น DTW_SIEMENS_October2026.xlsx) ระบบจะจำ CardCode, TaxID, ที่อยู่, ธนาคาร, เครดิตเทอม, Series ไว้ ชีตอื่นไม่แก้ไข</div>
+          <div class="mapping-drop" id="dTplDrop" style="margin-top:10px">📂 คลิกหรือลากไฟล์ DTW เดือนก่อนมาวาง (ไม่บังคับ)</div>
           <input type="file" id="dTplInput" accept=".xlsx" style="display:none">
           <div class="mapping-status" id="dTplStatus"></div>
         </div>
@@ -238,18 +238,18 @@
         <div class="mapping-header">
           <div class="mapping-header-left">
             <div>
-              <div class="mapping-title">1️⃣ ไฟล์ template DTW (Fill in data for DTW.xlsx)</div>
-              <div class="mapping-desc">ไฟล์ที่มีชีต Head/Line/คู่มือ/OUTSOURCE — ระบบจะอ่านตาราง Cost→Income และข้อมูลลูกค้าจากไฟล์นี้ ไม่แก้ไขชีตอื่นนอกจาก Head/Line เลย</div>
+              <div class="mapping-title">1️⃣ ไฟล์ DTW เดือนก่อน (ไม่บังคับ)</div>
+              <div class="mapping-desc">ใช้แม่แบบในเว็บให้อัตโนมัติ (ตาราง Cost→Income / Series / Payment Group) — ข้อมูลลูกค้า (OUTSOURCE, ที่อยู่, CardCode) จำไว้ในเบราว์เซอร์จากไฟล์ DTW ที่เคยอัปโหลด อัปโหลดครั้งเดียวพอ หรือใส่ไฟล์เดือนก่อนเพิ่มเมื่อต้องการ ไม่แก้ชีตอื่นนอกจาก Head/Line</div>
             </div>
           </div>
         </div>
-        <div class="mapping-drop" id="templateDrop">📂 คลิกหรือลากไฟล์ template DTW มาวาง</div>
+        <div class="mapping-drop" id="templateDrop">📂 คลิกหรือลากไฟล์ DTW เดือนก่อนมาวาง (ไม่บังคับ)</div>
         <input type="file" id="templateInput" accept=".xlsx" style="display:none">
         <div class="mapping-status" id="templateStatus"></div>
       </div>
 
       <!-- Step 2: GL_Invoice files -->
-      <div class="mapping-section disabled" id="glSection">
+      <div class="mapping-section" id="glSection">
         <div class="mapping-header">
           <div class="mapping-header-left">
             <div>
@@ -358,18 +358,19 @@
   </div>
 </div>
 
-<script src="excel.js?v=20261210b"></script>
-<script src="sheetmodel.js?v=20261210b"></script>
-<script src="lookups.js?v=20261210b"></script>
-<script src="glinvoice.js?v=20261210b"></script>
-<script src="dtwfill.js?v=20261210b"></script>
-<script src="reconcile.js?v=20261210b"></script>
-<script src="verify.js?v=20261210b"></script>
-<script src="app.js?v=20261210b"></script>
-<script src="detailgl.js?v=20261210b"></script>
-<script src="dtwbuild.js?v=20261210b"></script>
-<script src="fillback.js?v=20261210b"></script>
-<script src="modedetail.js?v=20261210b"></script>
+<script src="excel.js?v=20261210c"></script>
+<script src="sheetmodel.js?v=20261210c"></script>
+<script src="lookups.js?v=20261210c"></script>
+<script src="glinvoice.js?v=20261210c"></script>
+<script src="dtwfill.js?v=20261210c"></script>
+<script src="reconcile.js?v=20261210c"></script>
+<script src="verify.js?v=20261210c"></script>
+<script src="dtwmemory.js?v=20261210c"></script>
+<script src="app.js?v=20261210c"></script>
+<script src="detailgl.js?v=20261210c"></script>
+<script src="dtwbuild.js?v=20261210c"></script>
+<script src="fillback.js?v=20261210c"></script>
+<script src="modedetail.js?v=20261210c"></script>
 <footer class="prtr-footer">OSInvoice Tools สำหรับทีม PRTR</footer>
 </body>
 </html>

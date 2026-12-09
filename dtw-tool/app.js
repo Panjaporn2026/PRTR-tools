@@ -79,12 +79,32 @@ wireDropzone($('templateDrop'), $('templateInput'), function (files) { loadTempl
 
 async function loadTemplate(file) {
   if (!file) return;
+  try {
+    setStatus($('templateStatus'), '⏳ กำลังอ่านไฟล์ template...', '');
+    var buf = await readFileBuf(file);
+    await loadTemplateBuf(buf, file.name, true);
+  } catch (err) {
+    setStatus($('templateStatus'), '❌ ' + err.message, 'ms-err');
+  }
+}
+
+// แม่แบบในเว็บ (ไม่มีข้อมูลลูกค้า) โหลดให้อัตโนมัติ -- อัปโหลดไฟล์ DTW เองเมื่อไรก็ใช้ไฟล์นั้นแทน
+(async function () {
+  try { var b = await dmFetchTemplate(); if (!state.templateWb) await loadTemplateBuf(b, '', false); }
+  catch (e) { setStatus($('templateStatus'), '⚠️ โหลดแม่แบบในเว็บไม่ได้ (' + esc(e.message) + ') — กรุณาอัปโหลดไฟล์ DTW เดือนก่อน', 'ms-err'); }
+})();
+
+function clearDtwMemory() {
+  if (!confirm('ล้างข้อมูลลูกค้าที่จำไว้ในเบราว์เซอร์นี้ (รายชื่อ OUTSOURCE + ใบล่าสุดของแต่ละลูกค้า)?')) return;
+  dmClear(); location.reload();
+}
+
+async function loadTemplateBuf(buf, fileName, isUserFile) {
   var statusEl = $('templateStatus');
   try {
-    setStatus(statusEl, '⏳ กำลังอ่านไฟล์ template...', '');
-    var buf = await readFileBuf(file);
     var wb = await loadWorkbook(buf);
     var sst = await getSharedStrings(wb);
+    var remembered = isUserFile ? await dmRememberFromWorkbook(wb, sst) : null;
     var kumueGrid = await readSheetGrid(wb, 'คู่มือ');
     var outsourceGrid = await readSheetGrid(wb, 'OUTSOURCE');
     var costIncomeMap = buildCostIncomeMap(kumueGrid.aoa);
@@ -92,15 +112,21 @@ async function loadTemplate(file) {
     var vatCodeTable = buildVatCodeTable(kumueGrid.aoa);
     var paymentGroupMap = buildPaymentGroupMap(kumueGrid.aoa);
     var customerMap = buildCustomerLookup(outsourceGrid.aoa);
+    var outsourceFrom = 'ไฟล์นี้';
+    if (!customerMap.size && dmOutsourceAoa()) { customerMap = buildCustomerLookup(dmOutsourceAoa()); outsourceFrom = 'ที่จำไว้ในเบราว์เซอร์'; }
 
     state.templateBuf = buf;
     state.templateWb = wb;
     state.templateSst = sst;
     var prevCustomers = await buildPrevCustomers(wb, sst);
+    state.templateIsUser = !!isUserFile;
     state.lookups = { costIncomeMap: costIncomeMap, seriesTable: seriesTable, vatCodeTable: vatCodeTable, paymentGroupMap: paymentGroupMap, customerMap: customerMap, prevCustomers: prevCustomers };
 
-    setStatus(statusEl, '✅ อ่าน template สำเร็จ — พบตาราง Cost→Income ' + costIncomeMap.size + ' รายการ, ลูกค้าใน OUTSOURCE ' + customerMap.size + ' ราย' +
-      (prevCustomers.count ? ', ข้อมูลลูกค้าจากชีต Head เดิม ' + prevCustomers.count + ' ราย (ใช้เมื่อหาใน OUTSOURCE ไม่เจอ)' : ''), 'ms-ok');
+    setStatus(statusEl, '<div>' + (isUserFile ? '✅ ใช้ไฟล์ <b>' + esc(fileName) + '</b>' : '✅ ใช้แม่แบบในเว็บ (อัปโหลดไฟล์ DTW เดือนก่อนแทนได้ ไม่บังคับ)') +
+      ' — ตาราง Cost→Income ' + costIncomeMap.size + ' รายการ, ลูกค้าใน OUTSOURCE ' + customerMap.size + ' ราย (' + outsourceFrom + ')' +
+      (prevCustomers.count ? ', ข้อมูลใบล่าสุดของลูกค้า ' + prevCustomers.count + ' ราย (ใช้เมื่อหาใน OUTSOURCE ไม่เจอ)' : '') +
+      (remembered && (remembered.outsource || remembered.cards) ? '<br>💾 จำข้อมูลจากไฟล์นี้ไว้ในเบราว์เซอร์แล้ว — ครั้งหน้าไม่ต้องอัปโหลดอีก' : '') +
+      '<div style="font-size:12px;color:#666;margin-top:4px">' + esc(dmStatusText()) + ' <a href="#" onclick="clearDtwMemory();return false" style="color:#999">ล้างข้อมูลที่จำไว้</a></div></div>', 'ms-ok');
     enableSection('glSection');
   } catch (err) {
     setStatus(statusEl, '❌ ' + err.message, 'ms-err');
@@ -114,6 +140,9 @@ async function buildPrevCustomers(wb, sst) {
   try {
     if (!wb.sheets['Head'] || !wb.sheets['Line'] || typeof dbReadHL !== 'function') return out;
     var head = dbReadHL(await getSheetXml(wb, 'Head'), sst), line = dbReadHL(await getSheetXml(wb, 'Line'), sst);
+    var have = {}; head.data.forEach(function (r) { have[String(r.vals.CardCode || '').trim()] = true; });
+    var mem = dmVirtualRows(have);       // ลูกค้าที่ไม่มีในไฟล์นี้ -> ใช้ใบล่าสุดที่จำไว้
+    head = { data: head.data.concat(mem.heads) }; line = { data: line.data.concat(mem.lines) };
     var projByDoc = {};
     line.data.forEach(function (r) { var k = String(r.vals.ParentKey); if (r.vals.ProjectCode && !(k in projByDoc)) projByDoc[k] = normText(r.vals.ProjectCode).toUpperCase(); });
     head.data.forEach(function (r) {
