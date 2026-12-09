@@ -345,11 +345,6 @@ h2{font-size:20px;line-height:1.45;font-weight:600;margin:0 0 var(--prtr-space-1
 .alert--ok{background:var(--prtr-success-bg);color:var(--prtr-success-text)}
 .alert ul{margin:0;padding-left:18px}
 .alert strong{display:block}
-#precheck{margin-top:var(--prtr-space-4)}
-#precheck .cc-file{font-weight:600;margin-top:6px}
-#precheck .cc-hint{margin-top:6px;font-size:13px}
-.drop.is-warn{border-color:var(--prtr-warning-text);border-style:solid}
-.drop__warn{font-size:13px;font-weight:600;color:var(--prtr-warning-text)}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--prtr-space-4);margin-bottom:var(--prtr-space-5)}
 @media (max-width:860px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .kpi{background:var(--prtr-bg-subtle);border-radius:var(--prtr-radius-md);padding:var(--prtr-space-3) var(--prtr-space-4);min-width:0}
@@ -447,7 +442,6 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
           <span class="drop__file" data-file>คลิกหรือลากไฟล์มาวาง</span>
         </label>
       </div>
-      <div id="precheck" class="hidden" aria-live="polite"></div>
       <div class="actions">
         <button class="btn btn--primary" id="run" disabled>ประมวลผล</button>
         <button class="btn btn--ghost" id="reset">ล้างไฟล์</button>
@@ -1058,15 +1052,7 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
       out.push({ label: p.label, adv: ta, act: tb, diff: tb - ta, chkA: mapped(ADV, ra) - ta, chkB: mapped(ACT, rb) - tb, nA: ra.length, nB: rb.length });
     }
     const tot = (det) => det.byCol.reduce((s, r) => s + num(r[det.cols[TOTAL_HDR]]), 0);
-    const unmatched = {};
-    for (const det of [ADV, ACT]) {
-      const seen = new Set();
-      for (const p of info.pairs) if (p.label && !info.isTotal(p)) for (const r of groupRows(det, p)) seen.add(r);
-      const mainCol = det.cols[info.MAIN[det.name]];
-      unmatched[det.name] = det.byCol.filter((r) => !seen.has(r)).map((r) => ({
-        name: r[det.cols['NAME']] || '', id: r[det.cols['Emp ID']] || r.C || '', cc: info.MAIN[det.name], val: r[mainCol] ?? '', total: num(r[det.cols[TOTAL_HDR]]) }));
-    }
-    return { groups: out, advTotal: tot(ADV), actTotal: tot(ACT), unmatched };
+    return { groups: out, advTotal: tot(ADV), actTotal: tot(ACT) };
   }
 
   /* ----------------------------- main pipeline ----------------------------- */
@@ -1127,8 +1113,6 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
     const summary = summarize(A.info, ADV, ACT);
     for (const g of summary.groups) if (Math.abs(g.chkA) > 0.005 || Math.abs(g.chkB) > 0.005)
       warn.push(`${g.label}: ยอดที่ map เข้า GL ไม่เท่ากับ Total Invoice (Adv ${g.chkA.toFixed(2)} / Actual ${g.chkB.toFixed(2)}) — มีคอลัมน์ใน Detail ที่ยังไม่ได้ผูก GL`);
-    for (const [det, nm] of [[ADV, 'Advance'], [ACT, 'Actual']]) for (const u of summary.unmatched[det.name] || [])
-      warn.push(`${nm}: ${u.name} (${u.id}) มี ${u.cc} = "${u.val}" ซึ่งไม่ตรงกับ Cost Center ใดบนหน้า Reconcile — ยอด ${u.total.toLocaleString('en-US', { minimumFractionDigits: 2 })} ไม่ถูกนับในชีท INVOICE รายร้าน (แก้ชื่อ Cost Center ใน Detail แล้วรันใหม่)`);
 
     const client = (names.advance || '').replace(/\.xlsx$/i, '').replace(/\s*-\s*Invoice.*$/i, '').trim() || 'CLIENT';
     const outputs = [{ name: `${client} - Invoice Advance ${mmyyOf(act.month) || ''} - Reconcile.xlsx`, data: await writeZip(A.b.files), kind: 'reconcile' }];
@@ -1149,37 +1133,7 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
     };
   }
 
-  /** quick check on upload: rows whose Cost Center matches no group on the Reconcile for GL sheet */
-  async function precheck(files) {
-    const res = { labels: null, checks: [] };
-    if (!files.advance) return res;
-    let tpl, layout, s3;
-    try {
-      tpl = await loadBook(files.advance);
-      s3 = tpl.find(/^3\.\s*INV\b/i);
-      layout = reconLayout(tpl);
-    } catch (e) { return res; } // full run reports layout errors
-    if (!s3) return res;
-    res.labels = layout.labels;
-    const dets = [['advance', () => readDetail(tpl, s3.name)]];
-    if (files.actual) dets.push(['actual', async () => readDetail(await loadBook(files.actual))]);
-    if (files.next) dets.push(['next', async () => readDetail(await loadBook(files.next))]);
-    for (const [slot, read] of dets) {
-      let det;
-      try { det = await read(); } catch (e) { continue; }
-      if (!det.rows.length) continue;
-      const m = matchCc(det, layout.labels, null);
-      const num = (x) => (typeof x === 'number' ? x : 0);
-      const bad = det.byCol.filter((r) => !layout.labels.some((l) => inCcGroup(det, r, l, m.found, m.main, m.special)));
-      res.checks.push({
-        slot, month: monthLabel(det.month), n: det.byCol.length,
-        rows: bad.map((r) => ({ name: r[det.cols['NAME']] || '', id: r[det.cols['Emp ID']] || r.C || '', cc: m.main, val: r[det.cols[m.main]] ?? '', total: num(r[det.cols[TOTAL_HDR]]) })),
-      });
-    }
-    return res;
-  }
-
-  G.PRTRRecon = { readZip, writeZip, Book, readDetail, buildOutputs, precheck, colNum, colLet };
+  G.PRTRRecon = { readZip, writeZip, Book, readDetail, buildOutputs, colNum, colLet };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -1201,40 +1155,7 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
     }
     const ok = files.advance && files.actual;
     $('#run').disabled = !ok;
-    runPrecheck();
     $('#status').textContent = ok ? (files.next ? 'พร้อม — จะได้ 2 ไฟล์ (Reconcile + Invoice Advance เดือนใหม่)' : 'พร้อม — จะได้ไฟล์ Reconcile (เพิ่มไฟล์ 3 ถ้าต้องการไฟล์ Invoice Advance เดือนใหม่)') : 'ต้องมีไฟล์ 1 และ 2';
-  }
-  const SLOT = { advance: 'ไฟล์ 1 · Invoice Advance (ชีท 3. INV - ADVANCE TM)', actual: 'ไฟล์ 2 · Detail Actual', next: 'ไฟล์ 3 · Detail Advance เดือนถัดไป' };
-  let checkSeq = 0;
-  async function runPrecheck() {
-    const seq = ++checkSeq, box = $('#precheck');
-    document.querySelectorAll('.drop').forEach((d) => { d.classList.remove('is-warn'); const w = d.querySelector('.drop__warn'); if (w) w.remove(); });
-    if (!files.advance) { box.classList.add('hidden'); box.innerHTML = ''; return; }
-    box.className = 'alert'; box.innerHTML = '<div>กำลังตรวจ Cost Center…</div>';
-    let res;
-    try {
-      const buf = async (f) => f ? new Uint8Array(await f.arrayBuffer()) : null;
-      res = await R.precheck({ advance: await buf(files.advance), actual: await buf(files.actual), next: await buf(files.next) });
-    } catch (e) { console.error(e); res = { labels: null, checks: [] }; }
-    if (seq !== checkSeq) return; // files changed meanwhile
-    if (!res.labels || !res.checks.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
-    const bad = res.checks.filter((c) => c.rows.length);
-    if (!bad.length) {
-      box.className = 'alert alert--ok';
-      box.innerHTML = `<div><strong>✓ Cost Center ตรงกับหน้า Reconcile for GL ทุกคน</strong>${res.checks.map((c) => `${escH(SLOT[c.slot])} (${c.n} คน)`).join(' · ')}</div>`;
-      return;
-    }
-    const nRows = bad.reduce((a, c) => a + c.rows.length, 0);
-    box.className = 'alert alert--warn';
-    box.innerHTML = `<div><strong>⚠ Cost Center ไม่ตรงกับหน้า Reconcile for GL ${nRows} คน</strong>` +
-      bad.map((c) => `<div class="cc-file">${escH(SLOT[c.slot])}${c.month && c.month !== '-' ? ' · ' + escH(c.month) : ''}</div><ul>` +
-        c.rows.map((r) => `<li>${escH(r.name)}${r.id ? ' (' + escH(r.id) + ')' : ''} — ${escH(r.cc)} = "${escH(r.val)}" · ยอด ${fmt(r.total)}</li>`).join('') + '</ul>').join('') +
-      `<div class="cc-hint">Cost Center ในหน้า Reconcile: ${res.labels.map(escH).join(', ')}<br>ยอดของคนเหล่านี้จะไม่ถูกนับในชีท INVOICE รายร้าน แก้ชื่อ Cost Center ใน Detail แล้วอัปโหลดไฟล์ใหม่ (ยังกดประมวลผลต่อได้)</div></div>`;
-    for (const c of bad) {
-      const d = document.getElementById('d-' + c.slot); d.classList.add('is-warn');
-      const w = document.createElement('span'); w.className = 'drop__warn'; w.textContent = `⚠ Cost Center ไม่ตรง ${c.rows.length} คน`;
-      d.appendChild(w);
-    }
   }
   document.querySelectorAll('.drop').forEach((drop) => {
     const input = drop.querySelector('input');
