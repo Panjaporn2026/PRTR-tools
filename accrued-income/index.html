@@ -77,6 +77,11 @@ tfoot tr{background:var(--prtr-red-50);font-weight:700;}tfoot td{padding:5px 7px
 .low-name{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-bottom:10px;}
 .low-name label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;}
 .low-name input{width:90px;}
+#loopCard{display:none;}
+body.loop-mode #loopCard.on{display:block;}
+body.loop-mode #dlCard{display:none !important;}
+#loopCodes input{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--prtr-border-strong);border-radius:5px;width:130px;}
+.loop-steps{font-size:12px;color:var(--prtr-text-muted);margin:4px 0 10px;}
 #lowFname{font-weight:700;color:var(--prtr-primary-text);word-break:break-all;}
 </style>
 </head>
@@ -119,7 +124,8 @@ tfoot tr{background:var(--prtr-red-50);font-weight:700;}tfoot td{padding:5px 7px
     </div>
     <div class="main-col">
       <div class="aig-tabs" role="tablist">
-        <button type="button" class="aig-tab active" data-tab="form">1. ฟอร์ม Accrued Income (.xlsx)</button>
+        <button type="button" class="aig-tab active" data-tab="loop">0. ครบ loop (ฟอร์ม + CSV)</button>
+        <button type="button" class="aig-tab" data-tab="form">1. ฟอร์ม Accrued Income (.xlsx)</button>
         <button type="button" class="aig-tab" data-tab="low">2. LOW accrued EXP -02 (CSV)</button>
       </div>
       <div id="tabForm">
@@ -166,6 +172,34 @@ tfoot tr{background:var(--prtr-red-50);font-weight:700;}tfoot td{padding:5px 7px
             <span id="sm"></span>
           </div>
           <span class="fo" id="fo"></span>
+        </div>
+      </div>
+      <div id="loopCard" style="margin-top:16px;">
+        <h2>🔁 ขั้นที่ 2: CSV LOW accrued EXP -02</h2>
+        <div class="loop-steps">ใช้บรรทัดเดียวกับฟอร์มด้านบน (Project + Detail + ยอด E–AD) · Code company หาจากไฟล์ BP ด้วยชื่อในช่อง Company name · LineMemo = Accrued Income_MMYY · รวม block ตาม Project + Code company แบบเดียวกับแท็บ 2</div>
+        <div class="ubox" id="bpBox" style="min-height:80px">
+          <label><span class="uico">🏢</span><span class="utitle">ไฟล์ BP (BP Code / BP Name)</span><span class="udesc">ไฟล์ BP หรือไฟล์ ★★ Detail reconcile (ชีต BP Code) — อ่านในเบราว์เซอร์นี้เท่านั้น</span><span class="ufname" id="bpName"></span>
+            <input type="file" id="bpFile" accept=".xlsx,.xlsm" onchange="onBpFile(this)">
+          </label>
+        </div>
+        <div class="msg" id="bpMsg"></div>
+        <div style="overflow-x:auto;margin-top:12px"><table>
+          <thead><tr><th>Company name (C)</th><th>Code company</th><th>ที่มา</th></tr></thead>
+          <tbody id="loopCodes"></tbody>
+        </table></div>
+        <div class="low-name" style="margin-top:12px">
+          <label>เดือนที่ทำ Accrue<input type="month" id="loopMonth" style="width:150px" onchange="renderLoop()"></label>
+          <label>เลขลำดับไฟล์ (n)<input type="number" id="loopRunNo" min="1" value="1" oninput="renderLoop()"></label>
+          <label>เลข Lot (k)<input type="number" id="loopLotNo" min="1" value="1" oninput="renderLoop()"></label>
+        </div>
+        <div id="loopResult"></div>
+        <div class="dlr" style="margin-top:12px">
+          <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;">
+            <button class="bld" id="loopDlForm" onclick="downloadExcel()">⬇ 1. ฟอร์ม Accrue Income (.xlsx)</button>
+            <button class="bld" id="loopDlCsv" onclick="downloadLoopCsv()">⬇ 2. CSV LOW accrued EXP -02</button>
+            <span id="loopSm" class="fo"></span>
+          </div>
+          <span class="fo">ไฟล์ฟอร์ม: <span id="loopFormName"></span><br>ไฟล์ CSV: <span id="loopCsvName"></span></span>
         </div>
       </div>
       </div>
@@ -275,7 +309,7 @@ async function decompressEntryBytes(entry, buf) {
 // ══════════════════════════════════════════════════════
 //  PART 2: XLSX Reader (Detail of Invoice)
 // ══════════════════════════════════════════════════════
-async function readXlsxAsAoA(buf) {
+async function readXlsxAsAoA(buf, prefer) {
   var entries = parseZipEntries(buf);
   // Read shared strings
   var ss = [];
@@ -294,7 +328,7 @@ async function readXlsxAsAoA(buf) {
       var rXml  = await decompressEntry(entries['xl/_rels/workbook.xml.rels'], buf);
       var rmap  = {}, rm2, rre2 = /<Relationship\b[^>]*>/g;   // Id / Target เรียงลำดับไหนก็ได้
       while((rm2=rre2.exec(rXml))!==null){var _id=/\bId="([^"]+)"/.exec(rm2[0]),_tg=/\bTarget="([^"]+)"/.exec(rm2[0]);if(_id&&_tg)rmap[_id[1]]=_tg[1];}
-      var preferred=['detail of invoice (new)','detail of invoice (actual)','detail of invoice'];
+      var preferred=prefer||['detail of invoice (new)','detail of invoice (actual)','detail of invoice'];
       var sre2=/name="([^"]+)"[^>]*r:id="([^"]+)"/g, sm2, allSheets=[];
       while((sm2=sre2.exec(wbXml))!==null) allSheets.push({name:sm2[1].toLowerCase(),rid:sm2[2]});
       for(var pi=0;pi<preferred.length;pi++){
@@ -417,6 +451,13 @@ function concat(parts) {
 // the rest of the workbook is copied as is. More lines than the form has room for: the SUBTOTAL
 // row and everything below it move down. Mirrors scripts/fill_accrued.py of the detail-accrued-form
 // skill — change both together.
+// form column <- field (GL code in row 3 of the form); E..AD = the 26 GL codes in the same order as tab 2's CODES
+var FORM_AMT = ['E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','AA','AB','AC','AD'];
+var FORM_COL = {E:'salary',G:'ssf',H:'pvf',I:'health',J:'severance',K:'alwFix',L:'otherInc',M:'ot',N:'commission',O:'bonus',
+  P:'reimburse',Q:'incentive',R:'checkup',S:'tempSalary',T:'awards',U:'uniform',V:'travelFixed',W:'training',X:'eventRoom',
+  Y:'alwNonFix',Z:'otherExp',AA:'fee'};
+// the 26 amounts (E..AD) exactly as the form writes them
+function formAmounts(r){return FORM_AMT.map(function(c){return parseFloat((+(FORM_COL[c]?r[FORM_COL[c]]:0)||0).toFixed(2));});}
 async function buildOutputXlsx(templateBuf, selectedRows) {
   var enc = new TextEncoder();
   var entries = parseZipEntries(templateBuf);
@@ -454,9 +495,7 @@ async function buildOutputXlsx(templateBuf, selectedRows) {
 
   var AMT = ['E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','AA','AB','AC','AD'];
   // form column <- field (GL code in row 3 of the form)
-  var COL = {E:'salary',G:'ssf',H:'pvf',I:'health',J:'severance',K:'alwFix',L:'otherInc',M:'ot',N:'commission',O:'bonus',
-    P:'reimburse',Q:'incentive',R:'checkup',S:'tempSalary',T:'awards',U:'uniform',V:'travelFixed',W:'training',X:'eventRoom',
-    Y:'alwNonFix',Z:'otherExp',AA:'fee'};
+  var COL = FORM_COL;
   var colSum = {};
   function add(c, v){ colSum[c] = (colSum[c] || 0) + v; }
   var out = [];
@@ -924,9 +963,76 @@ function updateFoot(){var rows=getRows().filter(function(r){return rowSelected[r
 function updateSS(){var rows=getRows();var sel=rows.filter(function(r){return rowSelected[r.rowKey]!==false;}).length;document.getElementById('ss').innerHTML='เลือก <strong>'+sel+' / '+rows.length+'</strong> แถว';}
 function renderPreview(){var card=document.getElementById('previewCard');if(!files.length){card.style.display='none';return;}card.style.display='block';var rows=getRows();var tb=document.getElementById('pb');if(!rows.length){tb.innerHTML='<tr><td colspan="14" class="nd">ไม่มีข้อมูล</td></tr>';return;}rows.forEach(function(r){if(rowSelected[r.rowKey]===undefined)rowSelected[r.rowKey]=true;});tb.innerHTML=rows.map(function(r){var sel=rowSelected[r.rowKey]!==false;var calcTot=r.salary+r.alwFix+r.alwNonFix+r.ot+r.commission+r.incentive+r.travelFixed+r.reimburse+r.bonus+r.awards+r.severance+r.checkup+r.uniform+r.eventRoom+r.training+r.otherExp+r.tempSalary+r.otherInc+r.ssf+r.pvf+r.health+r.fee;var diff=Math.abs(calcTot-r.totalInv);return'<tr'+(sel?'':' class="off"')+'><td style="text-align:center"><input type="checkbox" class="rcb" data-rk="'+esc(r.rowKey)+'"'+(sel?' checked':'')+' onchange="onCbChange(this)" style="cursor:pointer;accent-color:var(--prtr-primary-text)"></td><td>'+esc(r.company)+' / '+esc(r.detail)+'</td><td class="n">'+r.count+'</td><td class="n">'+fmt(r.salary)+'</td><td class="n">'+fmt(r.ssf)+'</td><td class="n">'+fmt(r.pvf)+'</td><td class="n">'+fmt(r.health)+'</td><td class="n">'+fmt(r.checkup)+'</td><td class="n">'+fmt(r.alwFix)+'</td><td class="n">'+fmt(r.otherInc)+'</td><td class="n">'+fmt(r.ot)+'</td><td class="n">'+fmt(r.commission)+'</td><td class="n">'+fmt(r.incentive)+'</td><td class="n">'+fmt(r.bonus)+'</td><td class="n">'+fmt(r.alwNonFix)+'</td><td class="n">'+fmt(r.fee)+'</td><td class="n">'+fmt(r.totalInv)+'</td><td class="'+(diff>1?'w':'ok')+'">'+(diff>1?'⚠':'✓')+'</td></tr>';}).join('');updateFoot();updateSS();}
 
-function renderDl(){var card=document.getElementById('dlCard');if(!files.length){card.style.display='none';return;}card.style.display='block';var rows=getRows().filter(function(r){return rowSelected[r.rowKey]!==false;});var hasT=!!templateBuf;document.getElementById('fo').textContent=rows.length&&hasT?outFname(rows):(hasT?'':'⚠ กรุณาอัปโหลด Template ด้วย');var btn=document.getElementById('btnDl');btn.disabled=!rows.length||!hasT;btn.textContent=!hasT?'⬇ รอ Template...':rows.length?'⬇ Download Detail Accrued Form':'⬇ ยังไม่ได้เลือกแถว';}
+function renderDl(){if(window.renderLoop)renderLoop();var card=document.getElementById('dlCard');if(!files.length){card.style.display='none';return;}card.style.display='block';var rows=getRows().filter(function(r){return rowSelected[r.rowKey]!==false;});var hasT=!!templateBuf;document.getElementById('fo').textContent=rows.length&&hasT?outFname(rows):(hasT?'':'⚠ กรุณาอัปโหลด Template ด้วย');var btn=document.getElementById('btnDl');btn.disabled=!rows.length||!hasT;btn.textContent=!hasT?'⬇ รอ Template...':rows.length?'⬇ Download Detail Accrued Form':'⬇ ยังไม่ได้เลือกแถว';}
 
 // ── Download ─────────────────────────────────
+// ── แท็บ 0: ครบ loop — ฟอร์ม (ขั้นที่ 1) + CSV LOW accrued EXP -02 (ขั้นที่ 2) จากบรรทัดชุดเดียวกัน ──
+var LOOP={bp:null,over:{},mem:{}};
+try{LOOP.mem=JSON.parse(localStorage.getItem('accruedLoopBP')||'{}')||{};}catch(e){LOOP.mem={};}
+function bpKey(s){return String(s||'').toLowerCase().replace(/\s+/g,' ').trim();}
+function saveBpMem(){try{localStorage.setItem('accruedLoopBP',JSON.stringify(LOOP.mem));}catch(e){}}
+function loopMsg(t,kind){var b=document.getElementById('bpMsg');b.className='msg '+(kind||'ok');b.style.display=t?'block':'none';b.textContent=t||'';}
+async function onBpFile(input){
+  var f=input.files[0];input.value='';if(!f)return;
+  try{
+    var aoa=await readXlsxAsAoA(await f.arrayBuffer(),['bp code','bp','sheet1']);
+    var hr=-1,cC=-1,cN=-1,cS=-1;
+    for(var i=0;i<Math.min(20,aoa.length)&&hr<0;i++){var h=(aoa[i]||[]).map(function(x){return bpKey(x);});
+      if(h.indexOf('bp code')>=0&&h.indexOf('bp name')>=0){hr=i;cC=h.indexOf('bp code');cN=h.indexOf('bp name');cS=h.indexOf('status');}}
+    if(hr<0)throw new Error('ไม่พบหัวตาราง "BP Code" และ "BP Name" ใน 20 แถวแรก');
+    var map={},n=0;
+    for(var r=hr+1;r<aoa.length;r++){var row=aoa[r]||[],k=bpKey(row[cN]),code=String(row[cC]==null?'':row[cC]).trim();if(!k||!code)continue;
+      var active=cS<0||!row[cS]||/^active$/i.test(String(row[cS]).trim());
+      if(!map[k]||(active&&!map[k].active)){if(!map[k])n++;map[k]={code:code,active:active};}}
+    LOOP.bp={};Object.keys(map).forEach(function(k){LOOP.bp[k]=map[k].code;});
+    document.getElementById('bpName').textContent=f.name;document.getElementById('bpBox').classList.add('has-file');
+    loopMsg('✅ อ่านไฟล์ BP แล้ว — '+n+' บริษัท','ok');
+  }catch(e){loopMsg('❌ อ่านไฟล์ BP ไม่ได้: '+e.message,'err');}
+  renderLoop();
+}
+function loopCode(company){var k=bpKey(company);
+  if(LOOP.over[k]!==undefined)return{code:LOOP.over[k],src:LOOP.over[k]?'กรอกเอง':'—'};
+  if(LOOP.bp&&LOOP.bp[k])return{code:LOOP.bp[k],src:'ไฟล์ BP'};
+  if(LOOP.mem[k])return{code:LOOP.mem[k],src:'จำไว้จากครั้งก่อน'};
+  return{code:'',src:LOOP.bp?'❌ ไม่พบในไฟล์ BP':'รออัพโหลดไฟล์ BP'};}
+function onLoopCode(el){var k=el.dataset.k,v=el.value.trim();LOOP.over[k]=v;if(v){LOOP.mem[k]=v;saveBpMem();}renderLoop();}
+function loopMonthDefault(){var M={jan:'01',feb:'02',mar:'03',apr:'04',may:'05',jun:'06',jul:'07',aug:'08',sep:'09',oct:'10',nov:'11',dec:'12'};
+  return files.map(function(f){var m=String(f.period||'').match(/([a-z]+)[\-\s]+(\d{4})/i);return m&&M[m[1].toLowerCase().slice(0,3)]?m[2]+'-'+M[m[1].toLowerCase().slice(0,3)]:'';}).filter(Boolean).sort().pop()||'';}
+function loopData(){
+  var rows=getRows().filter(function(r){return rowSelected[r.rowKey]!==false;});
+  var mEl=document.getElementById('loopMonth');if(!mEl.value)mEl.value=loopMonthDefault();
+  var ym=mEl.value,memo=ym?'Accrued Income_'+ym.slice(5,7)+ym.slice(2,4):'';
+  var lr=rows.map(function(r){var c=loopCode(r.company);return{kind:'income',project:r.project,detail:r.formDetail||'',code:c.code,memo:memo,amts:formAmounts(r)};});
+  return{rows:rows,lr:lr,memo:memo};
+}
+function renderLoop(){
+  var card=document.getElementById('loopCard');if(!card)return;
+  card.classList.toggle('on',files.length>0);if(!files.length||!window.LowCSV)return;
+  var d=loopData(),seen={},comps=[];d.rows.forEach(function(r){var k=bpKey(r.company);if(!seen[k]){seen[k]=1;comps.push(r.company);}});
+  document.getElementById('loopCodes').innerHTML=comps.map(function(c){var x=loopCode(c),k=esc(bpKey(c)).replace(/"/g,'&quot;');
+    return'<tr><td>'+esc(c)+'</td><td><input type="text" data-k="'+k+'" value="'+esc(x.code).replace(/"/g,'&quot;')+'" placeholder="BP Code" onchange="onLoopCode(this)"></td><td>'+esc(x.src)+'</td></tr>';}).join('');
+  var missing=comps.filter(function(c){return!loopCode(c).code;});
+  var out=document.getElementById('loopResult'),btn=document.getElementById('loopDlCsv');
+  document.getElementById('loopFormName').textContent=d.rows.length?outFname(d.rows):'-';
+  if(!d.rows.length){out.innerHTML='';btn.disabled=true;LOOP.res=null;return;}
+  var res=LowCSV.build(d.lr);LOOP.res=res;
+  var formTot=d.lr.reduce(function(s,r){return s+r.amts.reduce(function(a,v){return a+v;},0);},0),cre=res.blocks.reduce(function(s,b){return s+b.credit;},0);
+  var same=Math.abs(formTot-cre)<0.005;
+  var html=(missing.length?'<div class="msg err" style="display:block">⚠ ยังไม่มี Code company: '+missing.map(esc).join(', ')+' — กรอกในตารางด้านบนก่อนดาวน์โหลด CSV</div>':'')+
+    (!d.memo?'<div class="msg err" style="display:block">⚠ เลือกเดือนที่ทำ Accrue ก่อน (ใช้ทำ LineMemo)</div>':'')+
+    '<div class="msg '+(same?'ok':'err')+'" style="display:block">'+(same?'✅':'❌')+' ยอด Credit ใน CSV '+LowCSV.money(cre)+' '+(same?'ตรงกับ':'ไม่ตรงกับ')+' Total Income (AE) ของฟอร์ม '+LowCSV.money(formTot)+'</div>'+
+    LowCSV.resultHtml(res);
+  out.innerHTML=html;
+  var ok=!missing.length&&d.memo&&same&&res.blocks.every(function(b){return b.ok;});
+  btn.disabled=!ok;
+  document.getElementById('loopCsvName').textContent=LowCSV.fileName(res,parseInt(document.getElementById('loopRunNo').value,10)||1,parseInt(document.getElementById('loopLotNo').value,10)||1);
+}
+function downloadLoopCsv(){
+  renderLoop();var res=LOOP.res;if(!res||document.getElementById('loopDlCsv').disabled)return;
+  var name=LowCSV.fileName(res,parseInt(document.getElementById('loopRunNo').value,10)||1,parseInt(document.getElementById('loopLotNo').value,10)||1);
+  LowCSV.save(res.csv,name);
+  document.getElementById('loopSm').textContent='✅ ดาวน์โหลด "'+name+'" แล้ว — บันทึกไว้ในโฟลเดอร์ 1.Accrue Done (ระวังอย่าทับไฟล์เดิม)';
+}
 async function downloadExcel(){
   var selectedRows=getRows().filter(function(r){return rowSelected[r.rowKey]!==false;});
   if(!selectedRows.length){alert('กรุณาเลือกอย่างน้อย 1 แถว');return;}
@@ -952,6 +1058,6 @@ async function downloadExcel(){
   }
 }
 </script>
-<script src="lowcsv.js?v=20261208b"></script>
+<script src="lowcsv.js?v=20261209a"></script>
 <footer class="prtr-footer">OSInvoice Tools สำหรับทีม PRTR</footer>
 </body></html>

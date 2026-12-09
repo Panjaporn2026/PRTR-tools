@@ -133,7 +133,13 @@
       if (r.je) skipped.push(r); else picked.push(r);
     });
     if (!picked.length) throw new Error(mode === 'je' ? 'ไม่พบแถวที่ JE Accrue = ' + je : 'ไม่มีแถวที่ยังไม่มี JE Accrue' + (pic ? ' ของ PIC ' + pic : ''));
+    var res = buildBlocks(picked);
+    res.mode = mode; res.je = je; res.pic = pic; res.skipped = skipped;
+    return res;
+  }
 
+  // rows: {kind:'income'|'minus', project, detail, code, memo, amts[26] ตามลำดับ CODES} — ใช้ร่วมกับแท็บ 0 (ครบ loop)
+  function buildBlocks(picked) {
     // แยก block ตาม Project + Code company (ชนิด income/minus และ Insurance new rate แยกกันเสมอ) เรียงตามลำดับที่เจอก่อน
     var blocks = [], byKey = {};
     picked.forEach(function (r) {
@@ -189,17 +195,27 @@
     var csv = CSV_HEAD + lines.map(function (l, i) {
       return ['1', i + 1, l.acc, l.debit, l.credit, csvField(l.memo), csvField(l.project), '259', csvField(l.code)].join(',');
     }).join('\r\n') + '\r\n';
-    return { mode: mode, je: je, pic: pic, blocks: blocks, lines: lines, csv: csv, skipped: skipped, warnings: warnings, negatives: negatives };
+    return { blocks: blocks, lines: lines, csv: csv, skipped: [], warnings: warnings, negatives: negatives };
   }
 
-  function fileNameFor(res) {
-    var n = parseInt($('lowRunNo').value, 10) || 1, k = parseInt($('lowLotNo').value, 10) || 1;
+  function fileNameFor(res) { return csvName(res, parseInt($('lowRunNo').value, 10) || 1, parseInt($('lowLotNo').value, 10) || 1); }
+  function csvName(res, n, k) {
     var projects = []; res.blocks.forEach(function (b) { if (projects.indexOf(b.project) < 0) projects.push(b.project); });
     var tail = projects.length === 1 ? projects[0] : 'Lot ' + k;
     return (n + '.LOW accrued EXP -02_' + tail + '.csv').replace(/[\\/:*?"<>|]/g, '-');
   }
 
   function render(res) {
+    var html = resultHtml(res);
+    if (res.mode === 'pending' && res.skipped.length) {
+      var sk = {}; res.skipped.forEach(function (r) { sk[r.project + ' (JE ' + r.je + ')'] = true; });
+      html += '<div class="ss">ข้าม ' + res.skipped.length + ' แถวที่มี JE Accrue แล้ว: ' + Object.keys(sk).map(esc).join(', ') + '</div>';
+    }
+    $('lowResult').innerHTML = html;
+    $('lowDl').style.display = res.blocks.some(function (b) { return !b.ok; }) ? 'none' : '';
+    updateName();
+  }
+  function resultHtml(res) {
     var bad = res.blocks.filter(function (b) { return !b.ok; });
     var totD = 0, totC = 0; res.blocks.forEach(function (b) { totD += b.debit; totC += b.credit; });
     var typeName = function (b) { return (b.kind === 'minus' ? 'Minus' : 'Accrued') + (b.ins ? ' · Insurance new rate' : ''); };
@@ -219,24 +235,21 @@
         res.negatives.map(function (n) { return esc(n.project) + ' / ' + esc(n.code) + ': ' + n.acc + ' ' + n.side + ' ' + fmt(n.v); }).join('<br>') + '</div>';
     }
     if (res.warnings.length) html += '<div class="msg err" style="display:block">⚠ ' + res.warnings.map(esc).join('<br>⚠ ') + '</div>';
-    if (res.mode === 'pending' && res.skipped.length) {
-      var sk = {}; res.skipped.forEach(function (r) { sk[r.project + ' (JE ' + r.je + ')'] = true; });
-      html += '<div class="ss">ข้าม ' + res.skipped.length + ' แถวที่มี JE Accrue แล้ว: ' + Object.keys(sk).map(esc).join(', ') + '</div>';
-    }
-    if (bad.length) html = '<div class="msg err" style="display:block">❌ Debit ≠ Credit ใน ' + bad.length + ' block — ไม่สร้างไฟล์ ตรวจไฟล์ reconcile ก่อน: ' + bad.map(function (b) { return esc(b.project); }).join(', ') + '</div>' + html;
-    $('lowResult').innerHTML = html;
-    $('lowDl').style.display = bad.length ? 'none' : '';
-    updateName();
+    if (bad.length) html = '<div class="msg err" style="display:block">❌ Debit ≠ Credit ใน ' + bad.length + ' block — ไม่สร้างไฟล์: ' + bad.map(function (b) { return esc(b.project); }).join(', ') + '</div>' + html;
+    return html;
   }
   function updateName() { if (state.result) $('lowFname').textContent = fileNameFor(state.result); }
 
-  function download() {
-    if (!state.result) return;
-    var name = fileNameFor(state.result);
-    var blob = new Blob(['﻿' + state.result.csv], { type: 'text/csv;charset=utf-8' });
+  function saveCsv(csv, name) {
+    var blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
     var url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+  }
+  function download() {
+    if (!state.result) return;
+    var name = fileNameFor(state.result);
+    saveCsv(state.result.csv, name);
     $('lowSaved').textContent = '✅ ดาวน์โหลด "' + name + '" แล้ว — บันทึกไว้ในโฟลเดอร์ 1.Accrue Done (ระวังอย่าทับไฟล์เดิม)';
   }
 
@@ -255,13 +268,19 @@
   ['lowRunNo', 'lowLotNo'].forEach(function (id) { $(id).addEventListener('input', updateName); });
   $('lowDlBtn').addEventListener('click', download);
 
-  // แท็บบนหัวหน้า: 1 = ฟอร์มเดิม, 2 = LOW CSV
+  // แท็บบนหัวหน้า: 0 = ครบ loop (หน้าแท็บ 1 + การ์ด CSV), 1 = ฟอร์มเดิม, 2 = LOW CSV จากไฟล์ reconcile
+  function showTab(tab) {
+    Array.prototype.forEach.call(document.querySelectorAll('.aig-tab'), function (x) { x.classList.toggle('active', x.dataset.tab === tab); });
+    $('tabForm').style.display = tab === 'form' || tab === 'loop' ? '' : 'none';
+    $('tabLow').style.display = tab === 'low' ? '' : 'none';
+    document.body.classList.toggle('loop-mode', tab === 'loop');
+    if (window.renderLoop) window.renderLoop();
+  }
   Array.prototype.forEach.call(document.querySelectorAll('.aig-tab'), function (t) {
-    t.addEventListener('click', function () {
-      Array.prototype.forEach.call(document.querySelectorAll('.aig-tab'), function (x) { x.classList.toggle('active', x === t); });
-      $('tabForm').style.display = t.dataset.tab === 'form' ? '' : 'none';
-      $('tabLow').style.display = t.dataset.tab === 'low' ? '' : 'none';
-    });
+    t.addEventListener('click', function () { showTab(t.dataset.tab); });
   });
+  showTab((document.querySelector('.aig-tab.active') || {}).dataset ? document.querySelector('.aig-tab.active').dataset.tab : 'form');
+
+  window.LowCSV = { CODES: CODES, build: buildBlocks, resultHtml: resultHtml, fileName: csvName, save: saveCsv, money: money };
 
 })();
