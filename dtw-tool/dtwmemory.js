@@ -249,7 +249,7 @@ function dmBPFind(codeOrName) {
   return o;
 }
 
-// ── ข้อมูลลูกค้าที่ฝังในเว็บแบบเข้ารหัส (dtw-data.json) ─────────────────────────────────────────
+// ── ข้อมูลลูกค้าที่ฝังในเว็บ (dtw-data.json: แบบเปิด plain หรือแบบเข้ารหัส) ─────────────────────────────────────────
 // ไฟล์ BP + Project → BP ถูกเข้ารหัส AES-GCM (กุญแจจากรหัสผ่านด้วย PBKDF2) -- repo เป็นสาธารณะ
 // คนนอกเห็นแค่ข้อมูลที่อ่านไม่ออก ใส่รหัสครั้งเดียวต่อเบราว์เซอร์ แล้วจะถอดรหัสเก็บไว้ในเครื่องนี้
 var DM_EMBED_URL = 'dtw-data.json';
@@ -271,20 +271,25 @@ async function dmEmbedLoad(pw) {
   catch (x) { return { none: true }; }
   var m = dmLoad();
   if (!pw && m.embedV === e.v && (m.bp || m.projmap)) { dmEmbedState.need = false; return { ok: true }; }
+  if (e.plain) { dmEmbedApply(e); return { ok: true, loaded: true }; }   // ข้อมูลเปิด ไม่ต้องใช้รหัส
   var p = pw || (function () { try { return localStorage.getItem(DM_PW_KEY); } catch (x) { return null; } })();
   if (!p) { dmEmbedState.need = true; return { need: true }; }
   var d;
   try { d = await dmEmbedDecrypt(p, e); }
   catch (x) { dmEmbedState.need = true; dmEmbedState.error = pw ? 'รหัสไม่ถูกต้อง' : ''; if (!pw) try { localStorage.removeItem(DM_PW_KEY); } catch (y) {} return { need: true, bad: true }; }
-  m = dmLoad();
+  d.v = e.v; dmEmbedApply(d);
+  try { localStorage.setItem(DM_PW_KEY, p); } catch (x) {}
+  return { ok: true, loaded: true };
+}
+// เก็บข้อมูลที่ฝังลงหน่วยความจำของเบราว์เซอร์ -- ไฟล์ที่ผู้ใช้อัปโหลดเองหลังวันที่ข้อมูลฝัง จะไม่ถูกทับ
+function dmEmbedApply(d) {
+  var m = dmLoad();
   var label = 'ข้อมูลในเว็บ ' + d.date;
   if (!(m.bp && m.bpFrom === 'user' && String(m.bpDate || '') > d.date)) { m.bp = d.bp; m.bpFile = label; m.bpDate = d.date; m.bpFrom = 'embed'; }
   if (!(m.projmap && m.mapFrom === 'user' && String(m.mapDate || '') > d.date)) { m.projmap = d.projmap; m.mapFile = label; m.mapDate = d.date; m.mapFrom = 'embed'; }
-  m.embedV = e.v;
+  m.embedV = d.v;
   dmSave(m);
-  try { localStorage.setItem(DM_PW_KEY, p); } catch (x) {}
   dmEmbedState.need = false; dmEmbedState.error = '';
-  return { ok: true, loaded: true };
 }
 var dmReady = (typeof window !== 'undefined' && typeof fetch === 'function') ? dmEmbedLoad().catch(function () { return {}; }) : Promise.resolve({});
 
