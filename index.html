@@ -48,19 +48,19 @@ body{min-height:100vh}
         <a class="tool-nav-item" href="accrued-reconcile/">🧮 Data for Reverse Accrued</a>
         <a class="tool-nav-item" href="fee-table/">📋 Fee Table Filler</a>
         <a class="tool-nav-item" href="fee-table-check/">🔍 Fee Table Rate Check</a>
-        <a class="tool-nav-item" href="rename-lock/">🔒 File Rename &amp; Lock</a>
-        <a class="tool-nav-item" href="cost-center-report/">🏬 Cost Center Report</a>
-        <a class="tool-nav-item" href="health-reconcile/">🩺 Health Insurance Reconcile</a>
         <a class="tool-nav-item" href="gl-invoice/">📊 GL Invoice Processing</a>
+        <a class="tool-nav-item" href="rename-lock/">🔒 File Rename &amp; Lock</a>
         <a class="tool-nav-item" href="doi-tools/">🧾 Detail of Invoice Tools</a>
+        <a class="tool-nav-item" href="cost-center-report/">🏬 Cost Center Report</a>
         <a class="tool-nav-item" href="dtw-tool/">📑 DTW Head/Line Auto-Fill</a>
-        <a class="tool-nav-item" href="invoice-dashboard/">📬 Invoice Send Status Dashboard</a>
+        <a class="tool-nav-item" href="fill-dtw-thaioil/">🧾 Fill DTW — GL Manual</a>
         <a class="tool-nav-item" href="kickoff-tool/">📋 Kick-off Meeting Note Filler</a>
         <a class="tool-nav-item" href="siemens-invoice-merger/">📎 SIEMENS Invoice Merger</a>
-        <a class="tool-nav-item" href="fill-dtw-thaioil/">🧾 Fill DTW — GL Manual</a>
         <a class="tool-nav-item" href="print-desk/">🖨️ Print Desk</a>
         <a class="tool-nav-item" href="pdf-batch-print/">🗂️ PDF Batch Print</a>
         <a class="tool-nav-item" href="invoice-advance-reconcile/">⚖️ Invoice Advance Reconcile</a>
+        <a class="tool-nav-item" href="health-reconcile/">🩺 Health Insurance Reconcile</a>
+        <a class="tool-nav-item" href="invoice-dashboard/">📬 Invoice Send Status Dashboard</a>
       </nav>
     </div>
   </div>
@@ -96,27 +96,6 @@ body{min-height:100vh}
     <span class="card-tag">OS Invoice / Contract</span>
   </a>
 
-  <a class="card" href="rename-lock/">
-    <div class="card-icon">🔒</div>
-    <div class="card-title">File Rename & Lock</div>
-    <div class="card-desc">ตั้งชื่อไฟล์ใหม่ (รวมตัวเลือกตั้งชื่อจาก Detail of Invoice) และล็อกรหัสผ่านสำหรับเปิด รองรับ Excel และ PDF พร้อมกันหลายไฟล์</div>
-    <span class="card-tag">File / Security</span>
-  </a>
-
-  <a class="card" href="cost-center-report/">
-    <div class="card-icon">🏬</div>
-    <div class="card-title">MAKRO PICKER — Cost Center Report</div>
-    <div class="card-desc">อ่านไฟล์ Detail of Invoice แล้วสร้างรายงานสรุปรายได้แยกตาม Cost Center โดยอัตโนมัติ</div>
-    <span class="card-tag">Finance / Invoice</span>
-  </a>
-
-  <a class="card" href="health-reconcile/">
-    <div class="card-icon">🩺</div>
-    <div class="card-title">Health Insurance Reconcile</div>
-    <div class="card-desc">กรอกยอด invoice รายเดือนลง Detail Reconcile และช่วยเพิ่มพนักงานใหม่แบบตรวจสอบก่อนทุกขั้นตอน</div>
-    <span class="card-tag">Finance / Insurance</span>
-  </a>
-
   <a class="card" href="gl-invoice/">
     <div class="card-icon">📊</div>
     <div class="card-title">GL Invoice Processing</div>
@@ -124,10 +103,24 @@ body{min-height:100vh}
     <span class="card-tag">Finance / Payroll</span>
   </a>
 
+  <a class="card" href="rename-lock/">
+    <div class="card-icon">🔒</div>
+    <div class="card-title">File Rename & Lock</div>
+    <div class="card-desc">ตั้งชื่อไฟล์ใหม่ (รวมตัวเลือกตั้งชื่อจาก Detail of Invoice) และล็อกรหัสผ่านสำหรับเปิด รองรับ Excel และ PDF พร้อมกันหลายไฟล์</div>
+    <span class="card-tag">File / Security</span>
+  </a>
+
   <a class="card" href="doi-tools/">
     <div class="card-icon">🧾</div>
     <div class="card-title">Detail of Invoice Tools</div>
     <div class="card-desc">ตัดไฟล์แยกตามคอลัมน์ (ตั้งชื่อไฟล์ผลลัพธ์ให้อัตโนมัติ) ซ่อนคอลัมน์ Subtotal/Memo และล็อกรหัสผ่าน — เฉพาะไฟล์ Detail of Invoice</div>
+    <span class="card-tag">Finance / Invoice</span>
+  </a>
+
+  <a class="card" href="cost-center-report/">
+    <div class="card-icon">🏬</div>
+    <div class="card-title">MAKRO PICKER — Cost Center Report</div>
+    <div class="card-desc">อ่านไฟล์ Detail of Invoice แล้วสร้างรายงานสรุปรายได้แยกตาม Cost Center โดยอัตโนมัติ</div>
     <span class="card-tag">Finance / Invoice</span>
   </a>
 
@@ -138,11 +131,11 @@ body{min-height:100vh}
     <span class="card-tag">Finance / SAP DTW</span>
   </a>
 
-  <a class="card" href="invoice-dashboard/">
-    <div class="card-icon">📬</div>
-    <div class="card-title">Invoice Send Status Dashboard</div>
-    <div class="card-desc">อัปโหลดไฟล์ Export จาก getinvoice.net (Send to Buyer) แล้วสรุปเป็นแดชบอร์ด — ส่งแล้ว/เปิดอ่านแล้วหรือยัง/ยังไม่ได้ส่ง/ส่ง Error</div>
-    <span class="card-tag">Finance / Invoice</span>
+  <a class="card" href="fill-dtw-thaioil/">
+    <div class="card-icon">🧾</div>
+    <div class="card-title">Fill DTW — GL Manual</div>
+    <div class="card-desc">รวมไฟล์ GL SAL รายเดือน (สูงสุด 10 ไฟล์) แล้วเติมชีต Head/Line ของ SAP DTW ให้ THAIOIL ADMIN SAL โดยอัตโนมัติ พร้อม reconcile ยอดก่อนดาวน์โหลด</div>
+    <span class="card-tag">Finance / SAP DTW</span>
   </a>
 
   <a class="card" href="kickoff-tool/">
@@ -157,13 +150,6 @@ body{min-height:100vh}
     <div class="card-title">SIEMENS Invoice Merger</div>
     <div class="card-desc">รวมไฟล์ Signed Invoice + PO + Unsigned Invoice เป็น PDF เดียว พร้อมหน้าขาวดำต่อท้ายอัตโนมัติ ตามรูปแบบมาตรฐาน PRTR</div>
     <span class="card-tag">Finance / SIEMENS</span>
-  </a>
-
-  <a class="card" href="fill-dtw-thaioil/">
-    <div class="card-icon">🧾</div>
-    <div class="card-title">Fill DTW — GL Manual</div>
-    <div class="card-desc">รวมไฟล์ GL SAL รายเดือน (สูงสุด 10 ไฟล์) แล้วเติมชีต Head/Line ของ SAP DTW ให้ THAIOIL ADMIN SAL โดยอัตโนมัติ พร้อม reconcile ยอดก่อนดาวน์โหลด</div>
-    <span class="card-tag">Finance / SAP DTW</span>
   </a>
 
   <a class="card" href="print-desk/">
@@ -185,6 +171,20 @@ body{min-height:100vh}
     <div class="card-title">Invoice Advance Reconcile</div>
     <div class="card-desc">เทียบ Invoice Advance ต้นเดือนกับ Detail Actual แล้วได้ไฟล์ Reconcile + Invoice Advance เดือนถัดไป พร้อมสูตรหน้า Reconcile for GL ยอดตรง Detail ทุก Cost Center</div>
     <span class="card-tag">Finance / Reconcile</span>
+  </a>
+
+  <a class="card" href="health-reconcile/">
+    <div class="card-icon">🩺</div>
+    <div class="card-title">Health Insurance Reconcile</div>
+    <div class="card-desc">กรอกยอด invoice รายเดือนลง Detail Reconcile และช่วยเพิ่มพนักงานใหม่แบบตรวจสอบก่อนทุกขั้นตอน</div>
+    <span class="card-tag">Finance / Insurance</span>
+  </a>
+
+  <a class="card" href="invoice-dashboard/">
+    <div class="card-icon">📬</div>
+    <div class="card-title">Invoice Send Status Dashboard</div>
+    <div class="card-desc">อัปโหลดไฟล์ Export จาก getinvoice.net (Send to Buyer) แล้วสรุปเป็นแดชบอร์ด — ส่งแล้ว/เปิดอ่านแล้วหรือยัง/ยังไม่ได้ส่ง/ส่ง Error</div>
+    <span class="card-tag">Finance / Invoice</span>
   </a>
 
   <!-- เพิ่ม tool ใหม่ที่นี่ -->
