@@ -452,8 +452,9 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
         <ol class="steps">
           <li>ย้ายข้อมูลชีท <b>3. INV - ADVANCE TM</b> (Advance เดือนนี้) ไปชีท <b>1. INV - ADVANCE LM</b></li>
           <li>วางข้อมูล Detail Actual จากระบบลงชีท <b>2. INV - ACTUAL LM</b></li>
+          <li>ถ้าไฟล์จากระบบมีคอลัมน์เพิ่ม/หาย/ย้ายตำแหน่ง ชีทนั้นจะใช้หัวคอลัมน์ตามไฟล์ใหม่ และสูตรในชีทอื่นที่อ้างคอลัมน์นั้นจะเลื่อนตามชื่อหัวคอลัมน์ให้เอง (ถ้าคอลัมน์ที่สูตรอ้างหายไปจะแจ้งเตือน)</li>
           <li>ล้างชีท 3 → ได้ไฟล์ <b>Reconcile</b> · ถ้าอัปโหลดไฟล์ 3 จะวาง Advance เดือนถัดไปลงชีท 3 → ได้ไฟล์ <b>Invoice Advance เดือนใหม่</b> อีกไฟล์</li>
-          <li>ทำสูตรหน้า <b>Reconcile for GL</b> ใหม่ทั้งหมดจากหัวคอลัมน์ (รวมตาม Cost Center), เพิ่มแถว <b>Check vs Detail (ต้อง = 0)</b>, ปรับเดือนในหัวตาราง และวันที่ใน INVOICE RECONCILE</li>
+          <li>ทำสูตรหน้า <b>Reconcile for GL</b> ใหม่ทั้งหมดจากหัวคอลัมน์ (แยกตาม Cost Center ถ้าหน้า Reconcile มีคอลัมน์แยก ไม่มีก็รวมยอดเดียว), เพิ่มแถว <b>Check vs Detail (ต้อง = 0)</b>, ปรับเดือนในหัวตาราง และวันที่ใน INVOICE RECONCILE</li>
           <li class="muted">รูปแบบชีท สี และสูตรอื่นในไฟล์คงเดิม · สูตรคำนวณใหม่เองเมื่อเปิดใน Excel</li>
         </ol>
       </details>
@@ -690,7 +691,12 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
       for (const r of byCol) { const v = r[cols[h]]; if (v != null && v !== '') { const k = String(v).trim(); cnt.set(k, (cnt.get(k) || 0) + 1); } }
       values[h] = cnt;
     }
-    return { name: sh.name, hdr, sub: hdr - 1, cols, headerList, rows, byCol, titles, month, values, company: titles[1] || '' };
+    // header block (group labels, %, subtotal row, column headers) exactly as the system file has it
+    const head = new Map();
+    for (const [, c] of cells) if (c.row >= 6 && c.row <= hdr) { if (!head.has(c.row)) head.set(c.row, []); head.get(c.row).push(c); }
+    for (const list of head.values()) list.sort((a, b) => colNum(a.col) - colNum(b.col));
+    const lastCol = sortedHdr.length ? sortedHdr[sortedHdr.length - 1][0] : 'A';
+    return { name: sh.name, hdr, sub: hdr - 1, cols, headerList, headerSeq: sortedHdr, head, lastCol, rows, byCol, titles, month, values, company: titles[1] || '' };
   }
 
   const mmyyOf = (m) => m ? String(m.m).padStart(2, '0') + String(m.y).slice(2) : null;
@@ -738,17 +744,111 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
     return after ? rowInner.slice(0, after.index) + newCell + rowInner.slice(after.index) : rowInner + newCell;
   }
 
-  /** replace data rows (≥ hdr+1) of a template detail sheet with `detail` (null = clear) */
-  function writeDetail(book, sheetName, detail, styleRow, clearTitles) {
+  /** header name + occurrence → column letter (headers repeat, e.g. an income and an adjust block) */
+  function headerKeys(seq) {
+    const seen = new Map(), byKey = new Map(), keyOf = new Map();
+    for (const [col, h] of seq) { const k = h + '#' + ((seen.get(h) || 0) + 1); seen.set(h, (seen.get(h) || 0) + 1); byKey.set(k, col); keyOf.set(col, k); }
+    return { byKey, keyOf };
+  }
+  const sameLayout = (a, b) => a.headerList.length === b.headerList.length && a.headerList.every((x, i) => x === b.headerList[i]);
+
+  /** expand <cols> into per-column attribute strings (without min/max) */
+  function readCols(xml) {
+    const out = new Map(); const m = xml.match(/<cols>([\s\S]*?)<\/cols>/); if (!m) return out;
+    for (const c of m[1].matchAll(/<col\b([^>]*?)\/>/g)) {
+      const mn = +(c[1].match(/\bmin="(\d+)"/) || [])[1], mx = +(c[1].match(/\bmax="(\d+)"/) || [])[1];
+      const rest = c[1].replace(/\s*\b(min|max)="\d+"/g, '');
+      for (let i = mn; i <= mx && i <= 16384; i++) out.set(i, rest);
+    }
+    return out;
+  }
+  function writeCols(xml, map) {
+    const idx = [...map.keys()].sort((a, b) => a - b); let body = '';
+    for (let i = 0; i < idx.length;) {
+      let j = i; while (j + 1 < idx.length && idx[j + 1] === idx[j] + 1 && map.get(idx[j + 1]) === map.get(idx[i])) j++;
+      body += `<col min="${idx[i]}" max="${idx[j]}"${map.get(idx[i])}/>`; i = j + 1;
+    }
+    return /<cols>/.test(xml) ? xml.replace(/<cols>[\s\S]*?<\/cols>/, body ? `<cols>${body}</cols>` : '') : xml;
+  }
+
+  /** point formulas of other sheets that use fixed columns of `sheetName` at the same headers in the new layout */
+  function remapRefs(book, sheetName, oldToNew, oldKeyOf, log, warn) {
+    const quoted = "'" + sheetName.replace(/'/g, "''") + "'";
+    const qx = '(?:' + reEsc(quoted) + '|' + reEsc(quoted.replace(/'/g, '&apos;')) + ')';
+    const refRe = new RegExp(qx + '!(\\$?)([A-Z]{1,3})(\\$?\\d+)?(?::(\\$?)([A-Z]{1,3})(\\$?\\d+)?)?', 'g');
+    let changed = 0; const lost = [];
+    for (const sh of book.sheets) {
+      if (sh.name === sheetName) continue;
+      const xml = book.text(sh.path);
+      if (!xml.includes(sheetName.replace(/'/g, "''")) && !xml.includes(sheetName.replace(/'/g, '&apos;&apos;'))) continue;
+      const out = xml.replace(/(<c r="([A-Z]+\d+)"[^>]*>)(<f\b[^>]*>)([^<]*)(<\/f>)/g, (m0, open, ref, fo, body, fc) => {
+        const nb = body.replace(refRe, (r0, d1, c1, r1, d2, c2, r2) => {
+          const map = (c) => { if (!oldKeyOf.has(c)) return c; const n = oldToNew.get(c); if (!n) { lost.push(`${sh.name}!${ref}\u0000${oldKeyOf.get(c).replace(/#\d+$/, '')}\u0000${c}`); return c; } return n; };
+          const n1 = map(c1), n2 = c2 ? map(c2) : null;
+          const head = r0.slice(0, r0.indexOf('!') + 1);
+          return head + d1 + n1 + (r1 || '') + (c2 ? ':' + d2 + n2 + (r2 || '') : '');
+        });
+        if (nb !== body) changed++;
+        return open + fo + nb + fc;
+      });
+      if (out !== xml) book.setText(sh.path, out);
+    }
+    if (changed) log.push(`${sheetName}: ปรับสูตรในชีทอื่นที่อ้างคอลัมน์ของชีทนี้ให้ตรงหัวคอลัมน์ใหม่ ${changed} ช่อง`);
+    for (const l of [...new Set(lost)]) { const [cell, h, c] = l.split('\u0000'); warn.push(`สูตร ${cell} อ้างคอลัมน์ "${h}" ของชีท ${sheetName} ซึ่งไม่มีในไฟล์ใหม่แล้ว — สูตรยังชี้คอลัมน์ ${c} ซึ่งตอนนี้เป็นข้อมูลอื่น ต้องแก้สูตรนี้เอง`); }
+  }
+
+  /** replace data rows (≥ hdr+1) of a template detail sheet with `detail` (null = clear).
+   *  When the system file's columns differ from the sheet, the sheet takes the file's layout:
+   *  header block copied from the file, styles/widths carried over by header name, and formulas in
+   *  other sheets that point at moved columns follow their header. */
+  function writeDetail(book, sheetName, detail, styleRow, opts = {}) {
+    const { clearTitles, log = [], warn = [] } = opts;
     const sh = book.sheet(sheetName);
     let xml = book.text(sh.path);
     const sd0 = xml.indexOf('<sheetData'), sd1 = xml.indexOf('</sheetData>');
-    const head = xml.slice(0, sd0), tail = xml.slice(sd1);
+    let head = xml.slice(0, sd0), tail = xml.slice(sd1);
     let sd = xml.slice(sd0, sd1);
     const hdr = 11; // template layout
     const n = detail ? detail.rows.length : 0;
     const last = Math.max(hdr + n, hdr + 1);
     const rws = rowsOf(sd);
+    const tgt = detail ? readDetail(book, sheetName) : null;
+    const relayout = !!(detail && tgt && tgt.hdr === hdr && detail.hdr === hdr && !sameLayout(tgt, detail));
+    // new column → template column with the same header (or the nearest one to its left)
+    let styleCol = (c) => c;
+    if (relayout) {
+      const o = headerKeys(tgt.headerSeq), nw = headerKeys(detail.headerSeq);
+      const direct = new Map(); for (const [col] of detail.headerSeq) { const oc = o.byKey.get(nw.keyOf.get(col)); if (oc) direct.set(col, oc); }
+      styleCol = (c) => {
+        if (direct.has(c)) return direct.get(c);
+        for (let k = colNum(c) - 1; k >= 1; k--) { const L = colLet(k); if (direct.has(L)) return colLet(colNum(direct.get(L)) + (colNum(c) - k)); }
+        return c;
+      };
+      const oldToNew = new Map(); for (const [col] of tgt.headerSeq) { const nc = nw.byKey.get(o.keyOf.get(col)); if (nc) oldToNew.set(col, nc); }
+      const added = detail.headerSeq.filter(([c]) => !direct.has(c)).map(([, h]) => h);
+      const gone = tgt.headerSeq.filter(([c]) => !oldToNew.has(c)).map(([, h]) => h);
+      log.push(`${sheetName}: หัวคอลัมน์ไฟล์ใหม่ต่างจากชีทเดิม → ใช้ layout ของไฟล์ใหม่` + (added.length ? ` · คอลัมน์ใหม่: ${[...new Set(added)].join(', ')}` : '') + (gone.length ? ` · ไม่มีแล้ว: ${[...new Set(gone)].join(', ')}` : ''));
+      remapRefs(book, sheetName, oldToNew, o.keyOf, log, warn);
+      // column widths / hidden flags follow their header
+      const cw = readCols(head);
+      if (cw.size) {
+        const nm = new Map(cw); const lastN = colNum(detail.lastCol);
+        for (let k = 1; k <= Math.max(lastN, colNum(tgt.lastCol)); k++) nm.delete(k);
+        for (let k = 1; k <= lastN; k++) { const src = cw.get(colNum(styleCol(colLet(k)))); if (src != null) nm.set(k, src); }
+        head = writeCols(head, nm);
+      }
+    }
+    const rowStyleOf = (r) => { const m = new Map(); for (const c of r.inner.matchAll(/<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>)/g)) m.set(c[1], (c[2].match(/\bs="(\d+)"/) || [])[1]); return m; };
+    const tplRows = new Map(rws.map((r) => [r.r, r]));
+    const remapStyles = (st) => {
+      if (!relayout) return st;
+      const m = new Map(); const keys = new Set([...st.styles.keys()].filter((c) => colNum(c) > colNum(detail.lastCol)));
+      for (const [col] of detail.headerSeq) keys.add(col);
+      for (let k = 1; k <= colNum(detail.lastCol); k++) keys.add(colLet(k));
+      for (const c of keys) { const v = colNum(c) > colNum(detail.lastCol) ? st.styles.get(c) : st.styles.get(styleCol(c)); if (v != null) m.set(c, v); }
+      return { attrs: st.attrs, styles: m };
+    };
+    const first = remapStyles(styleRow.first), bodySt = remapStyles(styleRow.body);
     let body = '';
     for (const r of rws) {
       if (r.r > hdr) continue;
@@ -765,15 +865,37 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
           seg = `<row${r.attrs}>${inner}</row>`;
         }
       }
+      if (relayout && r.r >= 6 && r.r <= hdr) seg = ''; // rebuilt below from the system file
       if (r.r === hdr - 1) {
         seg = seg.replace(/(SUBTOTAL\(9,\$?[A-Z]+\$?)(\d+)(:\$?[A-Z]+\$?)(\d+)\)/g, (m0, a, r1, b) => `${a}${hdr + 1}${b}${last})`);
       }
       body += seg;
     }
+    if (relayout) {
+      for (let rn = 6; rn <= hdr; rn++) {
+        const tr = tplRows.get(rn); const tst = tr ? rowStyleOf(tr) : new Map();
+        let inner = '';
+        for (const c of detail.head.get(rn) || []) {
+          const st = tst.get(styleCol(c.col)); const sa = st != null ? ` s="${st}"` : '';
+          const ref = c.col + rn;
+          if (c.f != null) {
+            const f = (rn === hdr - 1 && (c.f === '' || /^SUBTOTAL\(/i.test(c.f))) ? `SUBTOTAL(9,${c.col}${hdr + 1}:${c.col}${last})` : c.f;
+            inner += f ? `<c r="${ref}"${sa}><f>${esc(f)}</f></c>` : `<c r="${ref}"${sa}/>`;
+          } else if (c.v == null || c.v === '') inner += `<c r="${ref}"${sa}/>`;
+          else inner += cellXml(ref, st, { kind: typeof c.v === 'number' ? 'n' : typeof c.v === 'boolean' ? 'b' : 's', v: c.v, raw: typeof c.v === 'number' ? c.raw : null });
+        }
+        const attrs = tr ? tr.attrs.replace(/\s*\br="\d+"/, '').replace(/\s*\bspans="[^"]*"/, '') : '';
+        // keep row order: insert before any later template row already in body
+        body += `<row r="${rn}"${attrs}>${inner}</row>`;
+      }
+      // rows 1-5 were emitted first, 6..hdr now; re-sort rows by number to be safe
+      const parts = rowsOf(body).map((x) => ({ r: x.r, t: body.slice(x.start, x.end) })).sort((x, y) => x.r - y.r);
+      body = parts.map((x) => x.t).join('');
+    }
     if (detail) {
       detail.rows.forEach((cells, i) => {
         const rn = hdr + 1 + i;
-        const st = i === 0 ? styleRow.first : styleRow.body;
+        const st = i === 0 ? first : bodySt;
         const byCol = new Map(cells.map((c) => [c.col, c]));
         const allCols = new Set([...st.styles.keys(), ...byCol.keys()]);
         const ordered = [...allCols].sort((a, b) => colNum(a) - colNum(b));
@@ -784,7 +906,7 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
     }
     sd = sd.slice(0, sd.indexOf('>') + 1) + body;
     let out = head + sd + tail;
-    out = out.replace(/<dimension ref="([A-Z]+\d+):([A-Z]+)\d+"\s*\/>/, (m0, a, c) => `<dimension ref="${a}:${c}${last}"/>`);
+    out = out.replace(/<dimension ref="([A-Z]+\d+):([A-Z]+)\d+"\s*\/>/, (m0, a, c) => `<dimension ref="${a}:${relayout && colNum(detail.lastCol) > colNum(c) ? detail.lastCol : c}${last}"/>`);
     out = out.replace(/(<autoFilter ref="[A-Z]+\d+:[A-Z]+)(\d+)"/, (m0, a, r) => `${a}${+r > hdr ? last : r}"`);
     book.setText(sh.path, out);
     // defined name _FilterDatabase for this sheet
@@ -986,7 +1108,8 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
     if (mmyy) for (const [, c] of rec) {
       if (c.f != null || typeof c.v !== 'string' || c.row > lastGl) continue;
       const v = c.v;
-      const isMonthCell = (/^\d{4}$/.test(v.trim()) && c.col === 'A' && c.row >= firstGl) || /^\s*(Adv|Actual)[\s\S]*?\b\d{4}\s*$/.test(v);
+      // period (MMYY) beside each GL row — column A in some files, further right in others — and the Adv./Actual headers
+      const isMonthCell = (/^(0[1-9]|1[0-2])\d{2}$/.test(v.trim()) && c.row >= firstGl) || /^\s*(Adv|Actual)[\s\S]*?\b\d{4}\s*$/.test(v);
       if (!isMonthCell) continue;
       const nv = v.replace(/\b(\d{4})(\s*)$/, mmyy + '$2');
       if (nv !== v) cellsOut.set(c.col + c.row, ['s', nv]);
@@ -1045,11 +1168,13 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
       return s;
     };
     const out = [];
-    for (const p of info.pairs) {
-      if (info.isTotal(p) || !p.label) continue;
+    // one row per Cost Center; a Reconcile page without Cost Center columns gets a single "รวมทั้งหมด" row
+    const byCc = info.pairs.filter((p) => p.label && !info.isTotal(p));
+    const shown = byCc.length ? byCc : info.pairs.slice(0, 1);
+    for (const p of shown) {
       const ra = groupRows(ADV, p), rb = groupRows(ACT, p);
       const ta = ra.reduce((s, r) => s + num(r[ADV.cols[TOTAL_HDR]]), 0), tb = rb.reduce((s, r) => s + num(r[ACT.cols[TOTAL_HDR]]), 0);
-      out.push({ label: p.label, adv: ta, act: tb, diff: tb - ta, chkA: mapped(ADV, ra) - ta, chkB: mapped(ACT, rb) - tb, nA: ra.length, nB: rb.length });
+      out.push({ label: byCc.length ? p.label : 'รวมทั้งหมด', adv: ta, act: tb, diff: tb - ta, chkA: mapped(ADV, ra) - ta, chkB: mapped(ACT, rb) - tb, nA: ra.length, nB: rb.length });
     }
     const tot = (det) => det.byCol.reduce((s, r) => s + num(r[det.cols[TOTAL_HDR]]), 0);
     return { groups: out, advTotal: tot(ADV), actTotal: tot(ACT) };
@@ -1059,11 +1184,6 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
   async function loadBook(buf, name) { return new Book(await readZip(buf), name); }
   function clone(book) { return new Book(new Map([...book.files].map(([k, v]) => [k, v.slice()])), book.fileName); }
 
-  function compareHeaders(a, b) {
-    const n = Math.max(a.headerList.length, b.headerList.length);
-    for (let i = 0; i < n; i++) if (a.headerList[i] !== b.headerList[i]) return `${a.headerList[i] || '(ไม่มี)'} ≠ ${b.headerList[i] || '(ไม่มี)'}`;
-    return null;
-  }
 
   /**
    * files: { advance: ArrayBuffer (Invoice Advance file sent at start of month),
@@ -1077,39 +1197,33 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
     if (!s1 || !s2 || !s3) throw new Error('ไฟล์ Invoice Advance ต้องมีชีท 1. INV / 2. INV / 3. INV');
     const advThis = readDetail(tpl, s3.name);           // advance of this month (sheet 3 of last file)
     if (!advThis.rows.length) throw new Error(`ชีท "${s3.name}" ในไฟล์ Invoice Advance ว่าง — ต้องเป็นไฟล์ที่ออก Advance ไปเมื่อต้นเดือน`);
-    const tplHdr = readDetail(tpl, s1.name);
     const actBook = await loadBook(files.actual, names.actual);
     const act = readDetail(actBook);
     let next = null;
     if (files.next) next = readDetail(await loadBook(files.next, names.next));
-    for (const [nm, d] of [['Actual', act], ['Advance เดือนถัดไป', next]]) {
-      if (!d) continue;
-      const diff = compareHeaders(tplHdr, d);
-      if (diff) throw new Error(`หัวคอลัมน์ไฟล์ ${nm} ไม่ตรงกับไฟล์ Invoice Advance (${diff}) — ระบบเปลี่ยน layout ต้องตรวจก่อน`);
-    }
     if (advThis.month && act.month && (advThis.month.m !== act.month.m || advThis.month.y !== act.month.y))
       warn.push(`เดือนไม่ตรงกัน: Advance ในชีท 3 = ${monthLabel(advThis.month)} แต่ไฟล์ Actual = ${monthLabel(act.month)}`);
     if (next && act.month && next.month) {
       const exp = act.month.m === 12 ? { y: act.month.y + 1, m: 1 } : { y: act.month.y, m: act.month.m + 1 };
       if (next.month.m !== exp.m || next.month.y !== exp.y) warn.push(`ไฟล์ Advance เดือนถัดไปเป็น ${monthLabel(next.month)} (คาดว่า ${monthLabel(exp)})`);
     }
-    const styleRow = styleRowFrom(tpl, [s3, s1, s2]);
+    const styleOf = (sh) => styleRowFrom(tpl, [sh, s3, s1, s2]); // each sheet keeps its own row styles
     // sheet models named as the target sheets (formulas reference these names)
     const ADV = { ...advThis, name: s1.name }, ACT = { ...act, name: s2.name };
 
     const build = (withNext) => {
       const b = clone(tpl);
-      writeDetail(b, s1.name, advThis, styleRow);
-      writeDetail(b, s2.name, act, styleRow);
-      writeDetail(b, s3.name, withNext ? next : null, styleRow, !withNext);
-      const l = [];
+      const l = [], w = [];
+      writeDetail(b, s1.name, advThis, styleOf(s1), { log: l, warn: w });
+      writeDetail(b, s2.name, act, styleOf(s2), { log: l, warn: w });
+      writeDetail(b, s3.name, withNext ? next : null, styleOf(s3), { clearTitles: !withNext, log: l, warn: w });
       const info = rebuildReconcile(b, ADV, ACT, l);
       fixInvoiceDate(b, act.month, l);
       finalizeBook(b);
-      return { b, info, l };
+      return { b, info, l, w };
     };
     const A = build(false);
-    log.push(...A.l);
+    log.push(...A.l); warn.push(...A.w);
     const summary = summarize(A.info, ADV, ACT);
     for (const g of summary.groups) if (Math.abs(g.chkA) > 0.005 || Math.abs(g.chkB) > 0.005)
       warn.push(`${g.label}: ยอดที่ map เข้า GL ไม่เท่ากับ Total Invoice (Adv ${g.chkA.toFixed(2)} / Actual ${g.chkB.toFixed(2)}) — มีคอลัมน์ใน Detail ที่ยังไม่ได้ผูก GL`);
@@ -1119,6 +1233,8 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
     let nextTotal = null;
     if (next) {
       const B = build(true);
+      for (const x of B.l) if (!log.includes(x)) log.push(x);
+      for (const x of B.w) if (!warn.includes(x)) warn.push(x);
       nextTotal = next.byCol.reduce((s, r) => s + (typeof r[next.cols[TOTAL_HDR]] === 'number' ? r[next.cols[TOTAL_HDR]] : 0), 0);
       outputs.push({ name: `${client} - Invoice Advance ${mmyyOf(next.month) || ''}.xlsx`, data: await writeZip(B.b.files), kind: 'next' });
     }
@@ -1197,7 +1313,7 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
     $('#kpis').innerHTML = k.map(([l, v, n, key]) => `<div class="kpi"><div class="kpi__label">${escH(l)}</div><div class="kpi__value${key ? ' is-key' : ''}">${v}</div><div class="kpi__note">${escH(n)}</div></div>`).join('');
     const okAll = !res.warn.length;
     $('#warns').innerHTML = okAll
-      ? `<div class="alert alert--ok"><div><strong>✓ ยอดทุก Cost Center = Detail</strong>รายการทุกคอลัมน์ใน Detail ถูกผูกเข้า GL ครบ</div></div>`
+      ? `<div class="alert alert--ok"><div><strong>✓ ยอดตรงกับ Detail</strong>รายการทุกคอลัมน์ใน Detail ถูกผูกเข้า GL ครบ</div></div>`
       : `<div class="alert alert--warn"><div><strong>⚠ ต้องตรวจ ${res.warn.length} เรื่อง</strong><ul>${res.warn.map((w) => `<li>${escH(w)}</li>`).join('')}</ul></div></div>`;
     $('#rows').innerHTML = s.groups.map((g) => {
       const ok = Math.abs(g.chkA) < 0.005 && Math.abs(g.chkB) < 0.005;
