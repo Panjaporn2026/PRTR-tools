@@ -817,7 +817,7 @@ function parseDetailAoA(filename, aoa) {
   _firstAmt=_firstAmt.length?Math.min.apply(null,_firstAmt):H.length;
   var _skip=/^(no\.?|alternate id|emp id|employee id|name|name \(thai\)|project code sap|project code)$/;
   var gbCols=[];
-  for(var _gi=0;_gi<Math.min(_firstAmt,_dupStart);_gi++){var _gh=norm(H[_gi]);if(_gh&&!_skip.test(_gh)&&_gh.indexOf('date')<0)gbCols.push(_gi);}
+  for(var _gi=0;_gi<Math.min(_firstAmt,_dupStart);_gi++){var _gh=norm(H[_gi]);if(_gh&&!_skip.test(_gh)&&_gh.indexOf('date')<0&&_gh.indexOf('health')<0)gbCols.push(_gi);}
   var emps=[],projDef='';
   for(var r=hdrIdx+1;r<aoa.length;r++){
     var row=aoa[r],no=String(row[0]||'').trim();
