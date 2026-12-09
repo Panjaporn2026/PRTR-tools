@@ -227,21 +227,35 @@ tfoot tr{background:var(--prtr-red-50);font-weight:700;}tfoot td{padding:5px 7px
 //  PART 1: ZIP Reader (no CDN needed)
 // ══════════════════════════════════════════════════════
 function parseZipEntries(buf) {
-  var b = new Uint8Array(buf);
-  var entries = {};
+  // อ่านจาก central directory (ขนาดไฟล์ถูกต้องเสมอ แม้ไฟล์ที่ LibreOffice / โปรแกรมอื่นบันทึก)
+  var b = new Uint8Array(buf), entries = {};
+  var u16 = function(o){return b[o]|(b[o+1]<<8);}, u32 = function(o){return (b[o]|(b[o+1]<<8)|(b[o+2]<<16)|(b[o+3]<<24))>>>0;};
+  var eocd = -1;
+  for (var e = b.length - 22; e >= Math.max(0, b.length - 65557); e--) {
+    if (b[e]===0x50 && b[e+1]===0x4B && b[e+2]===0x05 && b[e+3]===0x06) { eocd = e; break; }
+  }
+  if (eocd >= 0) {
+    var n = u16(eocd + 10), p = u32(eocd + 16);
+    for (var k = 0; k < n && p + 46 <= b.length && u32(p) === 0x02014b50; k++) {
+      var method = u16(p + 10), csize = u32(p + 20), usize = u32(p + 24);
+      var fnlen = u16(p + 28), exlen = u16(p + 30), cmlen = u16(p + 32), lho = u32(p + 42);
+      var fname = new TextDecoder().decode(b.slice(p + 46, p + 46 + fnlen));
+      var dstart = lho + 30 + u16(lho + 26) + u16(lho + 28);
+      entries[fname] = {method, csize, usize, dstart};
+      p += 46 + fnlen + exlen + cmlen;
+    }
+    if (Object.keys(entries).length) return entries;
+  }
   var i = 0;
   while (i < b.length - 4) {
     // Local file header: PK\x03\x04
     if (b[i]===0x50 && b[i+1]===0x4B && b[i+2]===0x03 && b[i+3]===0x04) {
-      var method = b[i+8] | (b[i+9]<<8);
-      var csize  = b[i+18]|(b[i+19]<<8)|(b[i+20]<<16)|(b[i+21]<<24);
-      var usize  = b[i+22]|(b[i+23]<<8)|(b[i+24]<<16)|(b[i+25]<<24);
-      var fnlen  = b[i+26]|(b[i+27]<<8);
-      var exlen  = b[i+28]|(b[i+29]<<8);
-      var dstart = i + 30 + fnlen + exlen;
-      var fname  = new TextDecoder().decode(b.slice(i+30, i+30+fnlen));
-      entries[fname] = {method, csize, usize, dstart};
-      i = dstart + csize;
+      var method2 = u16(i+8), csize2 = u32(i+18), usize2 = u32(i+22);
+      var fnlen2 = u16(i+26), exlen2 = u16(i+28);
+      var dstart2 = i + 30 + fnlen2 + exlen2;
+      var fname2 = new TextDecoder().decode(b.slice(i+30, i+30+fnlen2));
+      entries[fname2] = {method: method2, csize: csize2, usize: usize2, dstart: dstart2};
+      i = dstart2 + csize2;
     } else { i++; }
   }
   return entries;
@@ -294,8 +308,8 @@ async function readXlsxAsAoA(buf) {
     try {
       var wbXml = await decompressEntry(entries['xl/workbook.xml'], buf);
       var rXml  = await decompressEntry(entries['xl/_rels/workbook.xml.rels'], buf);
-      var rmap  = {}, rm2, rre2 = /Id="([^"]+)"[^>]*Target="([^"]+)"/g;
-      while((rm2=rre2.exec(rXml))!==null) rmap[rm2[1]]=rm2[2];
+      var rmap  = {}, rm2, rre2 = /<Relationship\b[^>]*>/g;   // Id / Target เรียงลำดับไหนก็ได้
+      while((rm2=rre2.exec(rXml))!==null){var _id=/\bId="([^"]+)"/.exec(rm2[0]),_tg=/\bTarget="([^"]+)"/.exec(rm2[0]);if(_id&&_tg)rmap[_id[1]]=_tg[1];}
       var preferred=['detail of invoice (new)','detail of invoice (actual)','detail of invoice'];
       var sre2=/name="([^"]+)"[^>]*r:id="([^"]+)"/g, sm2, allSheets=[];
       while((sm2=sre2.exec(wbXml))!==null) allSheets.push({name:sm2[1].toLowerCase(),rid:sm2[2]});
@@ -317,7 +331,7 @@ async function readXlsxAsAoA(buf) {
   var sheetDoc = new DOMParser().parseFromString(sheetXml, 'text/xml');
 
   // Parse rows
-  var rowMap = {};
+  var rowMap = {}, noCalc = 0;
   Array.from(sheetDoc.querySelectorAll('row')).forEach(function(row) {
     var r = parseInt(row.getAttribute('r'));
     rowMap[r] = {};
@@ -326,6 +340,7 @@ async function readXlsxAsAoA(buf) {
       var type = cell.getAttribute('t') || '';
       var vEl = cell.querySelector('v');
       var tEl = cell.querySelector('is > t');
+      if (type !== 'str' && cell.querySelector('f') && !(vEl && vEl.textContent !== '')) noCalc++;   // สูตรที่ไม่มีผลคำนวณเก็บไว้ (str ว่าง = ผลเป็น "" ปกติ)
       var val = '';
       if (type === 's' && vEl) {
         val = ss[parseInt(vEl.textContent)] || '';
@@ -355,6 +370,7 @@ async function readXlsxAsAoA(buf) {
     for (var ci = 0; ci < maxCol; ci++) arr.push(row[ci] !== undefined ? row[ci] : '');
     aoa.push(arr);
   }
+  aoa.noCalc = noCalc > 20 ? noCalc : 0;   // ไม่กี่ช่องถือว่าปกติ
   return aoa;
 }
 
@@ -639,6 +655,7 @@ function findCol(H,kws,excl){
   for(var k=0;k<kws.length;k++){var kw=kws[k].toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&');var re=new RegExp('(?:^|\\W)'+kw+'(?:\\W|$)');for(var i=0;i<H.length;i++){var h=norm(H[i]);if(!h||!re.test(h))continue;if(excl&&excl.some(function(x){return h.indexOf(x.toLowerCase())!==-1;}))continue;return i;}}
   return -1;
 }
+var NOCALC_MSG=' — ไฟล์นี้มีสูตรที่ยังไม่ได้คำนวณค่า (มักเกิดจากไฟล์ที่โปรแกรมอื่นสร้าง) ให้เปิดไฟล์ใน Excel แล้วกด Save ก่อนอัพโหลดอีกครั้ง';
 function parseDetailAoA(filename, aoa) {
   var company='',period='';
   // Search more rows for company/period (DKSH has header at row 12)
@@ -683,7 +700,7 @@ function parseDetailAoA(filename, aoa) {
     var _sc=(aoa[r]||[]).filter(function(h){return HDR_KEYS.indexOf(norm(h))>=0;}).length;
     if(_sc>=hdrBest){hdrIdx=r;hdrBest=_sc;}
   }
-  if(hdrIdx<0)throw new Error('ไม่พบ header row (ต้องมีคอลัมน์ "No." หรือ "No")');
+  if(hdrIdx<0)throw new Error('ไม่พบ header row (ต้องมีคอลัมน์ "No." หรือ "No")'+(aoa.noCalc?NOCALC_MSG:''));
   var H=aoa[hdrIdx];
   // MINIMUM FEE above the table: first number to the right of the label ("NO" before it = not used)
   var minFee=0;
@@ -828,7 +845,7 @@ function parseDetailAoA(filename, aoa) {
       gb:gbCols.reduce(function(o,i){o['gb:'+String(H[i]).replace(/\s+/g,' ').trim()]=s(row,i);return o;},{}),
     });
   }
-  if(!emps.length)throw new Error('ไม่พบข้อมูลพนักงาน');
+  if(!emps.length)throw new Error('ไม่พบข้อมูลพนักงาน'+(aoa.noCalc?NOCALC_MSG:''));
   // Every employee's categories must add up to Total Invoice Before Vat — list the ones that don't
   var mismatches=emps.map(function(e){
     var t=e.salary+e.alwFix+e.alwNonFix+e.ot+e.commission+e.incentive+e.travelFixed+e.reimburse+e.bonus+e.awards+e.severance+e.checkup+e.uniform+e.eventRoom+e.training+e.otherExp+e.tempSalary+e.otherInc+e.ssf+e.pvf+e.health+e.fee;
