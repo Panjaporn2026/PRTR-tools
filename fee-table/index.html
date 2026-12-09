@@ -4,153 +4,100 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Fee Table Filler — PRTR Tools</title>
-  <link rel="icon" type="image/png" href="favicon-64.png">  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link rel="icon" type="image/png" href="favicon-64.png">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/prtr.css">
+  <link rel="stylesheet" href="../assets/prtr.css">
   <style>
-    :root {
-      --primary: var(--prtr-btn-primary-bg);
-      --primary-dark: var(--prtr-btn-primary-hover);
-      --bg: var(--prtr-bg-subtle);
-      --card: var(--prtr-surface);
-      --border: var(--prtr-border);
-      --text: var(--prtr-text);
-      --sub: var(--prtr-text-muted);
-      --green: var(--prtr-success-text);
-      --green-bg: var(--prtr-success-bg);
-      --green-border: var(--prtr-success);
-      --yellow-bg: var(--prtr-warning-bg);
-      --yellow-border: var(--prtr-warning);
-      --blue-bg: var(--prtr-info-bg);
-      --blue-text: var(--prtr-info-text);
-    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { min-height: 100vh; }
-
-    /* ── Layout ── */
     .container { max-width: 1400px; margin: 0 auto; padding: var(--prtr-space-6) var(--prtr-space-4) var(--prtr-space-4); }
-    .page-title { font-size: 28px; font-weight: 700; color: var(--text); line-height: 1.4; margin-bottom: var(--prtr-space-1); }
-    .page-sub { color: var(--sub); font-size: 15px; margin-bottom: var(--prtr-space-6); }
-
+    .page-title { font-size: 28px; font-weight: 700; color: var(--prtr-text); line-height: 1.4; margin-bottom: var(--prtr-space-1); }
+    .page-sub { color: var(--prtr-text-muted); font-size: 15px; margin-bottom: var(--prtr-space-6); line-height: 1.6; }
     .layout { display: grid; grid-template-columns: 240px 1fr; gap: var(--prtr-space-5); align-items: start; }
     @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
-    .sidebar { min-width: 0; }
-    .main-col { min-width: 0; }
-    .empty-hint { text-align: center; color: var(--sub); padding: var(--prtr-space-7) var(--prtr-space-4); background: var(--card); border: 1px solid var(--border); border-radius: var(--prtr-radius-lg); font-size: 13px; }
-    .result-card.visible ~ .empty-hint { display: none; }
+    .sidebar, .main-col { min-width: 0; }
 
-    /* ── Upload Grid ── */
     .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--prtr-space-4); margin-bottom: var(--prtr-space-5); }
     @media (max-width: 560px) { .upload-grid { grid-template-columns: 1fr; } }
-
-    .upload-box {
-      border: 1px dashed var(--prtr-border-strong);
-      border-radius: var(--prtr-radius-lg); padding: var(--prtr-space-5) var(--prtr-space-4);
-      text-align: center; background: var(--card);
-      transition: border-color .15s, background .15s;
-      cursor: pointer;
-    }
+    .upload-box { border: 1px dashed var(--prtr-border-strong); border-radius: var(--prtr-radius-lg); padding: var(--prtr-space-5) var(--prtr-space-4); text-align: center; background: var(--prtr-surface); cursor: pointer; transition: border-color .15s, background .15s; }
     .upload-box input[type=file] { display: none; }
     .upload-box label { cursor: pointer; display: block; }
     .upload-box:hover { border-color: var(--prtr-accent); background: var(--prtr-surface-hover); }
     .upload-box.drag-over { border-color: var(--prtr-accent); background: var(--prtr-red-50); }
-    .upload-box.done { border-style: solid; border-color: var(--green-border); background: var(--green-bg); }
+    .upload-box.done { border-style: solid; border-color: var(--prtr-success); background: var(--prtr-success-bg); }
     .upload-icon { font-size: 28px; line-height: 1.2; margin-bottom: var(--prtr-space-2); }
     .upload-title { font-weight: 600; font-size: 15px; margin-bottom: var(--prtr-space-1); }
-    .upload-hint { font-size: 13px; color: var(--sub); line-height: 1.6; }
-    .upload-box.done .upload-hint { color: var(--green); font-weight: 500; }
+    .upload-hint { font-size: 13px; color: var(--prtr-text-muted); line-height: 1.6; word-break: break-word; }
+    .upload-box.done .upload-hint { color: var(--prtr-success-text); font-weight: 500; }
 
-    /* ── Status ── */
-    .status-box {
-      display: none; background: var(--card); border: 1px solid var(--border);
-      border-radius: var(--prtr-radius-md); padding: var(--prtr-space-3) var(--prtr-space-4); margin-bottom: var(--prtr-space-4);
-    }
+    .status-box { display: none; background: var(--prtr-surface); border: 1px solid var(--prtr-border); border-radius: var(--prtr-radius-md); padding: var(--prtr-space-3) var(--prtr-space-4); margin-bottom: var(--prtr-space-4); }
     .status-box.visible { display: block; }
-    .status-text { font-size: 13px; margin-bottom: var(--prtr-space-2); color: var(--sub); }
+    .status-text { font-size: 13px; margin-bottom: var(--prtr-space-2); color: var(--prtr-text-muted); }
     .progress-track { background: var(--prtr-surface-hover); border-radius: var(--prtr-radius-full); height: 6px; }
-    .progress-fill {
-      background: var(--prtr-accent); height: 100%; border-radius: var(--prtr-radius-full);
-      transition: width .4s ease; width: 0%;
-    }
+    .progress-fill { background: var(--prtr-accent); height: 100%; border-radius: var(--prtr-radius-full); transition: width .3s ease; width: 0%; }
+    .status-box.error { border-color: var(--prtr-danger, #c62828); }
+    .status-box.error .status-text { color: var(--prtr-danger-text, #b71c1c); font-weight: 600; }
 
-    /* ── Result Card ── */
-    .result-card {
-      display: none; background: var(--card); border: 1px solid var(--border);
-      border-radius: var(--prtr-radius-lg); padding: var(--prtr-space-5); margin-bottom: var(--prtr-space-5);
-    }
-    .result-card.visible { display: block; }
-    .meta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: var(--prtr-space-4); }
-    .meta-chip {
-      background: var(--prtr-surface-hover); border-radius: var(--prtr-radius-md); padding: var(--prtr-space-1) var(--prtr-space-3);
-      font-size: 13px; color: var(--text);
-    }
-    .meta-chip strong { color: var(--text); font-weight: 600; }
+    .card { display: none; background: var(--prtr-surface); border: 1px solid var(--prtr-border); border-radius: var(--prtr-radius-lg); padding: var(--prtr-space-5); margin-bottom: var(--prtr-space-5); }
+    .card.visible { display: block; }
+    .card h2 { font-size: 17px; font-weight: 700; margin-bottom: var(--prtr-space-3); }
+    .card h3 { font-size: 15px; font-weight: 600; margin: var(--prtr-space-5) 0 var(--prtr-space-2); }
+    .hint { font-size: 13px; color: var(--prtr-text-muted); line-height: 1.6; margin-bottom: var(--prtr-space-3); }
+    .empty-hint { text-align: center; color: var(--prtr-text-muted); padding: var(--prtr-space-7) var(--prtr-space-4); background: var(--prtr-surface); border: 1px solid var(--prtr-border); border-radius: var(--prtr-radius-lg); font-size: 13px; }
 
-    .prtr-banner {
-      background: var(--blue-bg);
-      border-radius: var(--prtr-radius-md); padding: 10px var(--prtr-space-4);
-      font-size: 13px; margin-bottom: var(--prtr-space-3); color: var(--blue-text);
-    }
-    .warn-banner {
-      background: var(--yellow-bg); color: var(--prtr-warning-text);
-      border-radius: var(--prtr-radius-md); padding: 10px var(--prtr-space-4);
-      font-size: 13px; margin-bottom: var(--prtr-space-4);
-    }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: var(--prtr-space-4); }
+    .chip { background: var(--prtr-surface-hover); border-radius: var(--prtr-radius-md); padding: var(--prtr-space-1) var(--prtr-space-3); font-size: 13px; }
+    .chip strong { font-weight: 600; }
+    .chip.ok { background: var(--prtr-success-bg); color: var(--prtr-success-text); }
+    .chip.warn { background: var(--prtr-warning-bg); color: var(--prtr-warning-text); }
 
-    /* ── Rate Table ── */
-    .rate-table-wrap { overflow-x: auto; margin-bottom: var(--prtr-space-1); border: 1px solid var(--border); border-radius: var(--prtr-radius-md); }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--prtr-space-3) var(--prtr-space-4); }
+    .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .field label .req { color: var(--prtr-accent); }
+    .field small { display: block; font-size: 12px; color: var(--prtr-text-muted); margin-top: 3px; line-height: 1.4; }
+    input[type=text], input[type=date], input[type=number], select { width: 100%; padding: 7px 9px; border: 1px solid var(--prtr-border-strong); border-radius: var(--prtr-radius-sm); font: inherit; font-size: 13px; background: var(--prtr-surface); color: var(--prtr-text); }
+    input:focus, select:focus { outline: 2px solid var(--prtr-focus-ring); outline-offset: 1px; }
+    .guess { border-color: var(--prtr-warning) !important; background: var(--prtr-warning-bg) !important; }
+    .inline-check { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 400; margin-left: 8px; }
+
+    .tbl-wrap { overflow-x: auto; border: 1px solid var(--prtr-border); border-radius: var(--prtr-radius-md); }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th {
-      background: var(--prtr-bg-subtle); color: var(--sub); font-weight: 600; padding: var(--prtr-space-2) var(--prtr-space-3); text-align: left;
-      border-bottom: 1px solid var(--border); white-space: nowrap; font-size: 13px;
-    }
-    td { padding: var(--prtr-space-2) var(--prtr-space-3); border-bottom: 1px solid var(--border); vertical-align: middle; }
-    tbody tr:hover { background: var(--prtr-surface-hover); }
+    th { background: var(--prtr-bg-subtle); color: var(--prtr-text-muted); font-weight: 600; padding: var(--prtr-space-2); text-align: left; border-bottom: 1px solid var(--prtr-border); white-space: nowrap; }
+    td { padding: 6px var(--prtr-space-2); border-bottom: 1px solid var(--prtr-border); vertical-align: middle; }
     tr:last-child td { border-bottom: none; }
-    .cat-label { font-size: 13px; }
-    .prtr-badge {
-      display: inline-block; background: var(--blue-bg); color: var(--blue-text);
-      border-radius: var(--prtr-radius-sm); padding: 2px var(--prtr-space-2); font-size: 12px; font-weight: 600;
-    }
-    .rate-input {
-      width: 72px; padding: 6px; border: 1px solid var(--prtr-border-strong);
-      border-radius: var(--prtr-radius-sm); text-align: center; font-size: 13px; font-variant-numeric: tabular-nums;
-      transition: border-color .15s;
-    }
-    .rate-input:focus { outline: 2px solid var(--prtr-focus-ring); outline-offset: 1px; border-color: var(--prtr-border-strong); }
-    .rate-input.is-guessed { border-color: var(--prtr-warning); background: var(--prtr-warning-bg); }
-    .pct-label { font-size: 12px; color: var(--sub); margin-left: 2px; }
-    .n-cols-select { border: 1px solid var(--prtr-border-strong); border-radius: var(--prtr-radius-sm); padding: 4px var(--prtr-space-2); font-size: 13px; cursor: pointer; background: var(--card); color: var(--text); }
-    .n-cols-hint { color: var(--prtr-warning-text); font-size: 12px; }
-    .guess-icon { color: var(--prtr-warning); }
-
-    /* ── OCR Notice ── */
-    .ocr-notice {
-      display: none; background: var(--yellow-bg); color: var(--prtr-warning-text);
-      border-radius: var(--prtr-radius-md); padding: 10px var(--prtr-space-4); font-size: 13px; margin-bottom: var(--prtr-space-3);
-    }
-    .ocr-notice.visible { display: block; }
-
-    /* ── Buttons ── */
-    .btn-primary {
-      display: block; width: 100%; background: var(--prtr-btn-primary-bg); color: var(--prtr-btn-primary-text);
-      border: none; padding: var(--prtr-space-3); border-radius: var(--prtr-radius-md); font-size: 15px;
-      font-weight: 600; cursor: pointer; margin-top: var(--prtr-space-4);
-      transition: background .15s;
-    }
+    td input[type=text] { min-width: 70px; }
+    td input[data-k=H] { min-width: 190px; }
+    td.pct input { width: 78px; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .btn { display: inline-block; background: var(--prtr-surface); color: var(--prtr-text); border: 1px solid var(--prtr-border-strong); padding: 6px 14px; border-radius: var(--prtr-radius-md); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .btn:hover { background: var(--prtr-surface-hover); }
+    .btn-x { border: none; background: none; cursor: pointer; font-size: 16px; color: var(--prtr-text-muted); padding: 2px 6px; }
+    .btn-primary { display: block; width: 100%; background: var(--prtr-btn-primary-bg); color: var(--prtr-btn-primary-text); border: none; padding: var(--prtr-space-3); border-radius: var(--prtr-radius-md); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: var(--prtr-space-5); }
     .btn-primary:hover:not(:disabled) { background: var(--prtr-btn-primary-hover); }
-    .btn-primary:disabled { background: var(--prtr-border-strong); color: var(--sub); cursor: not-allowed; }
-    .btn-ocr {
-      display: inline-block; background: var(--card); color: var(--text);
-      border: 1px solid var(--prtr-border-strong); padding: var(--prtr-space-2) var(--prtr-space-4); border-radius: var(--prtr-radius-md);
-      font-size: 13px; font-weight: 600; cursor: pointer; margin-top: 10px;
-      transition: background .15s;
-    }
-    .btn-ocr:hover { background: var(--prtr-surface-hover); }
+    .btn-primary:disabled { background: var(--prtr-border-strong); color: var(--prtr-text-muted); cursor: not-allowed; }
+
+    .rate-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--prtr-space-3) var(--prtr-space-4); }
+    .rate-grid .field input { width: 110px; text-align: right; }
+    .rate-grid .field .codes { font-size: 11px; color: var(--prtr-text-muted); margin-top: 2px; line-height: 1.4; }
+
+    .notes { font-size: 13px; line-height: 1.7; padding-left: 22px; }
+    .notes li { margin-bottom: 2px; }
+    .notes li.warn { color: var(--prtr-warning-text); }
+    .notes li.err { color: var(--prtr-danger-text, #b71c1c); font-weight: 600; }
+    .box-warn { background: var(--prtr-warning-bg); color: var(--prtr-warning-text); border-radius: var(--prtr-radius-md); padding: 10px var(--prtr-space-4); font-size: 13px; margin-top: var(--prtr-space-3); line-height: 1.6; }
+    .box-ok { background: var(--prtr-success-bg); color: var(--prtr-success-text); border-radius: var(--prtr-radius-md); padding: 10px var(--prtr-space-4); font-size: 13px; margin-top: var(--prtr-space-3); line-height: 1.6; }
+
+    details { margin-top: var(--prtr-space-4); }
+    summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+    .page-imgs { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+    .page-imgs figure { border: 1px solid var(--prtr-border); border-radius: var(--prtr-radius-md); overflow: hidden; }
+    .page-imgs figcaption { font-size: 12px; padding: 4px 8px; background: var(--prtr-bg-subtle); color: var(--prtr-text-muted); }
+    .page-imgs img { width: 100%; display: block; }
+    pre.ocr { white-space: pre-wrap; font-size: 11px; max-height: 360px; overflow: auto; background: var(--prtr-bg-subtle); padding: 8px; border-radius: var(--prtr-radius-sm); margin-top: 8px; }
   </style>
 </head>
 <body>
@@ -163,8 +110,8 @@
 </header>
 
 <div class="container">
-  <div class="page-title">📊 Fee Table Filler</div>
-  <p class="page-sub">อัปโหลดสัญญา PDF + Master Fee Table แล้วระบบจะกรอก fee rate ให้อัตโนมัติ</p>
+  <div class="page-title">📋 Fee Table Filler</div>
+  <p class="page-sub">อ่านสัญญา OS (OUT-…) แล้วสร้างแถว Fee table ของลูกค้ารายนี้เป็น <b>ไฟล์แยก</b> ตาม form ใหม่ (sheet <code>2. Fee table - Ipop</code>) — ไม่แก้ไฟล์ Master</p>
 
   <div class="layout">
     <div class="sidebar">
@@ -193,75 +140,66 @@
 
     <div class="main-col">
       <div class="upload-grid">
+        <div class="upload-box" id="xlsxBox">
+          <label for="xlsxInput">
+            <div class="upload-icon">📋</div>
+            <div class="upload-title">Fee table form / Master</div>
+            <div class="upload-hint" id="xlsxHint">Master_Fee_table_Form.xlsx หรือ<br>★ MASTER Service Fee table -- ALL -- ★.xlsx</div>
+            <input type="file" id="xlsxInput" accept=".xlsx,.xlsm">
+          </label>
+        </div>
         <div class="upload-box" id="pdfBox">
           <label for="pdfInput">
             <div class="upload-icon">📄</div>
             <div class="upload-title">สัญญา PDF</div>
-            <div class="upload-hint" id="pdfHint">
-              คลิกหรือลากไฟล์มาวาง<br>
-              Labor Supplier Contract (OUT-X-XXXX-XXXXX)
-            </div>
+            <div class="upload-hint" id="pdfHint">&lt;Client&gt;_OUT-M-YYYY-NNNNN-Rn.pdf<br>(PDF สแกนได้ ระบบจะ OCR ให้)</div>
             <input type="file" id="pdfInput" accept=".pdf">
-          </label>
-        </div>
-        <div class="upload-box" id="xlsxBox">
-          <label for="xlsxInput">
-            <div class="upload-icon">📋</div>
-            <div class="upload-title">Master Fee Table</div>
-            <div class="upload-hint" id="xlsxHint">
-              คลิกหรือลากไฟล์มาวาง<br>
-              Master - Fee tebla.xlsx
-            </div>
-            <input type="file" id="xlsxInput" accept=".xlsx,.xls">
           </label>
         </div>
       </div>
 
       <div class="status-box" id="statusBox">
-        <div class="status-text" id="statusText">กำลังอ่านสัญญา...</div>
+        <div class="status-text" id="statusText"></div>
         <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
       </div>
 
-      <div class="ocr-notice" id="ocrNotice">
-        ⚠️ อ่าน PDF ไม่เจอข้อความ (อาจเป็น PDF สแกน) — กด OCR เพื่อลองอีกครั้ง
-        <br><button class="btn-ocr" onclick="runOCR()">🔍 ใช้ OCR อ่านอีกครั้ง</button>
-      </div>
-
-      <div class="result-card" id="resultCard">
-        <div class="meta-row" id="metaRow"></div>
-        <div id="prtrBanner"></div>
-        <div class="warn-banner">
-          ⚠️ กรุณาตรวจสอบค่าด้านล่างก่อนกด Generate — สามารถแก้ไขได้ก่อนสร้างไฟล์
-          <div style="margin-top:8px;display:flex;align-items:center;gap:8px;font-size:13px;">
-            <span>จำนวน Conditions:</span>
-            <select id="nColsSelect" class="n-cols-select" onchange="overrideNCols(this.value)">
-              <option value="1">1 (J)</option>
-              <option value="2">2 (J, K)</option>
-              <option value="3">3 (J, K, L)</option>
-              <option value="4">4 (J, K, L, M)</option>
-            </select>
-            <span class="n-cols-hint">← แก้ถ้า OCR อ่านไม่ครบ</span>
-          </div>
+      <div class="card" id="resultCard">
+        <h2>1. ข้อมูลโปรเจค</h2>
+        <div class="chips" id="chips"></div>
+        <div class="form-grid">
+          <div class="field"><label>Project Code SAP <span class="req">*</span></label><input type="text" id="fProject" list="projectList" placeholder="เช่น TESA TAPE"><datalist id="projectList"></datalist><small id="projectHint">ลูกค้าใหม่: ใส่ชื่อ Project Code ตาม SAP (ห้ามเดา)</small></div>
+          <div class="field"><label>Agreement No. <span class="req">*</span></label><input type="text" id="fAgreement"><small id="agreementHint"></small></div>
+          <div class="field"><label>Update date</label><input type="date" id="fUpdate"></div>
+          <div class="field"><label>Update By</label><input type="text" id="fUpdateBy" placeholder="เช่น Naam"></div>
+          <div class="field"><label>Start date</label><input type="date" id="fStart"></div>
+          <div class="field"><label>End date <span class="inline-check"><input type="checkbox" id="fOpenEnd"> Open End</span></label><input type="date" id="fEnd"></div>
+          <div class="field"><label>Minimum Fee</label><input type="text" id="fMinFee"><small>ตัวเลข หรือ No</small></div>
+          <div class="field"><label>Condition group</label><input type="text" id="fGroup" list="groupList"><datalist id="groupList"></datalist></div>
         </div>
-        <div class="rate-table-wrap">
+
+        <h3>2. แถวตามเงื่อนไข (1 แถว = 1 condition)</h3>
+        <p class="hint">Fixed / Variable ใส่เป็น % (เช่น 11 หรือ 8.5) · ช่องที่ไม่ใช้ใส่ <code>N/A</code> · Headcount: ชั้นแรก <code>&lt;=149</code>, ช่วงกลาง <code>150-349</code>, ชั้นบน <code>&gt;=500</code></p>
+        <div class="tbl-wrap">
           <table>
-            <thead>
-              <tr>
-                <th style="min-width:200px">รายการ</th>
-                <th id="th_J">J</th>
-                <th id="th_K">K</th>
-                <th id="th_L">L</th>
-                <th id="th_M">M</th>
-              </tr>
-            </thead>
-            <tbody id="rateBody"></tbody>
+            <thead><tr><th>#</th><th>H Condition details</th><th>J Introduce by</th><th>K Base Salary</th><th>L Contract Staff</th><th>M Group Position</th><th>N Headcount</th><th>Fixed %</th><th>Variable %</th><th></th></tr></thead>
+            <tbody id="condBody"></tbody>
           </table>
         </div>
-        <button class="btn-primary" id="generateBtn" onclick="generateExcel()">
-          🚀 Generate Fee Table
-        </button>
+        <button class="btn" style="margin-top:8px" id="addRowBtn">+ เพิ่มแถว</button>
+
+        <h3>3. Rate อื่น ๆ (ใช้กับทุกแถว)</h3>
+        <p class="hint">ใส่เป็น % หรือพิมพ์ <code>PRTR</code> · ช่องสีเหลือง = สัญญาไม่ได้ระบุชัด ระบบใส่ค่าเริ่มต้นให้ ตรวจก่อนสร้างไฟล์</p>
+        <div class="rate-grid" id="rateGrid"></div>
+
+        <h3>4. สิ่งที่ต้องยืนยัน</h3>
+        <ol class="notes" id="notes"></ol>
+
+        <details id="evidence"><summary>ดูหน้าตาราง rate ในสัญญา (ใช้เทียบตัวเลข — OCR อาจอ่านเลขผิด)</summary><div class="page-imgs" id="pageImgs"></div></details>
+
+        <button class="btn-primary" id="generateBtn">⬇️ สร้างไฟล์ Fee table ของลูกค้า</button>
+        <div id="genResult"></div>
       </div>
-      <div class="empty-hint" id="emptyHint">อัปโหลดไฟล์ทั้งสองด้านบนเพื่อดูผลลัพธ์ที่นี่</div>
+      <div class="empty-hint" id="emptyHint">อัปโหลดไฟล์ทั้งสองด้านบนเพื่อเริ่ม</div>
     </div>
   </div>
 </div>
@@ -269,485 +207,745 @@
 <footer class="prtr-footer">OSInvoice Tools สำหรับทีม PRTR</footer>
 
 <script>
-pdfjsLib.GlobalWorkerOptions.workerSrc =
-  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+(() => {
+  'use strict';
+  if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-const ACCOUNT_MAP = {
-  E51110101:'fixed',  E51110106:'fixed',  E51110123:'fixed',
-  E51110102:'sso',
-  E51110103:'pvd',
-  E51110104:'health_ins',
-  E51110105:'variable', E51110108:'variable', E51110109:'variable',
-  E51110110:'variable', E51110111:'variable', E51110112:'variable',
-  E51110127:'variable', E51110116:'variable',
-  E51110107:'health_check',
-  E51110124:'expense',  E21710101:'expense',
-  E51110125:'uniform',
-  E51110126:'compensation',
-  D51110101:'fixed',  D51110106:'fixed',  D51110123:'fixed',
-  D51110104:'health_ins',
-  D51110105:'variable', D51110108:'variable', D51110109:'variable',
-  D51110110:'variable', D51110111:'variable', D51110112:'variable',
-  D51110127:'variable', D51110124:'expense', D21710101:'expense',
-  D51110125:'uniform',
-};
+  /* ============================ Rules (skill) ============================ */
+  const L = (s) => s.split(',').map((x) => x.trim());
+  const CATS = {
+    fixed: L('SALARYTHA, SALARYTHA2, SAL RFN, SALARY AD, WAGE, WAGE ADJ, WAGE2, TWAGE2, POSITION, POSIT NS, POSIT ADJ, SKILL, SKILL ADJ, MOBILE, MOBILE ADJ, GAS ALLW, GS ALL AD, CA ALLW, CA ALL AD, CA ALL NS, CA DPR AD, CA DEPRE, CA RENTAL, CA RNT AD, CA INS AD, CAR INS FX, FX CA INS, HOUSING, HOUS ADJ, HUSING NS, FX UPC AD, FIXED UPC, FX RISK, LV CST AD, LIV CSTNS, LVING CST, ALL FX NS, ALLOW FX, FX FOOD, FOOD DILY, TRAVEL FIX, TRAV AD FX, TRAV DILY, FX SHFT, RPLACEMNT, RPL L RFN, ANNL RFN, TANNL RFN, TANNL R NS, ANNL R NS, LAPTOP, LAPTOP AD, DILI SSO, LWOP, TLWOP, MATERN DD, TMATERN D, CHSICK50, LEAVE DD, ABSENCE D, TABS D, LATE DD, EARLY DD, TLATE DD, SALARY DD, SAL DD NS, ALL NF TD, SHFT D, ALLW FX D, MOBILE D, DILI D SSO, POSIT D, CASH ADV D, TRAV D FIX, SHFT DILY'),
+    variable: L('TRANSPORT, DILIGENT, PERDIEM, PRDIEM AD, HLD ALLW, OT1.0, OT1.0 ADJ, TOT1.0, TOT1.0ADJ, OT1.5, OT1.5 ADJ, TOT1.5, TOT1.5ADJ, OT2.0, OT2.0 ADJ, TOT2.0, TOT2.0ADJ, OT3.0, OT3.0 ADJ, TOT3.0, TOT3.0ADJ, MOB NS NF, INCENT, INCT ADJ, SPC PAYMEN, INCEN NT, COMMSN, BNUS CLNT, BO TAX GA, GRDE ALLWF, GRADE ADJF, AWARDS, REWARDS, ALLOWANCE, SHIFT ALLW, SHIFT ADJ, ALLW HLD, CA DPR NS, GRAD AW NF, ALLW NT, FOOD, MOB SUB OH, WF CLNT, WELFA STAF, DUTY CALL, OT ADJ, RISK ALLW, EXPEN NT, OVERNG NF, OT FIX, FIX OT, COMMSN DD, BONUS DD, OT DEDUCT, ALL NFNTD, AWRD D NT, DILI D, WELFA CL D, AWARD DD, GRD ADJ DF, ACCOM NFIX'),
+    reim: L('REIM TX OS, REIM NT OS, REF ASS RE, RE MT DPOS, RIM NT MM, RIM T MEM, CMPUTER D, REIM DD, RIM TAX D, MOB SUB D, RM MEMO D'),
+    severance: L('TER ER SP, TER IR ER, 1 M NOTICE'),
+    sso: L('T2A3, TZ74, PRTR_T2A3C, PRTR_TZ74C'),
+  };
+  // benefit codes split into the sub-groups the contract lines map to
+  const BEN = {
+    insGroup: L('LIFE CL, LIFE CL RT, LFCL RT AC, LIFE CL AC, ACD CL, ACDCL RT, TPD CL, TPD CL RT, HLT CL D, HLTCL DRT, AC CL D AC, ACCL D RAC, AC CL NT, ACCL RTNT, LF CLRT NT, LIFE CL NT, TPD CL NT, TPD CL RT NT, LFCL NT AC, LFCLR NTAC'),
+    pvd: ['T208'],
+    premLife: ['PREM LIFE', 'PRM LF D'],
+    healthCheck: ['HEAL CH UP'],
+    uniform: ['UNIFRM CL', 'UNFRM CLD'],
+  };
+  const STAR = new Set(L('FX SHFT, RPLACEMNT, RPL L RFN, ANNL RFN, TANNL RFN, TANNL R NS, ANNL R NS, DILI SSO'));
+  const BLANK = new Set(L('SSO EARN, PRTR_TT12, PRTR_TT13, SICK NFEE, HLD NFEE'));
+  const KNOWN = new Set(["SALARY PRJ","SALARYTHA","SALARYTHA2","SAL RFN","SALARY AD","WAGE","WAGE ADJ","WAGE2","TWAGE2","POSITION","POSIT NS","POSIT ADJ","SKILL","SKILL ADJ","MOBILE","MOBILE ADJ","GAS ALLW","GS ALL AD","CA ALLW","CA ALL AD","CA ALL NS","CA DPR AD","CA DEPRE","CA RENTAL","CA RNT AD","CA INS AD","CAR INS FX","FX CA INS","HOUSING","HOUS ADJ","HUSING NS","FX UPC AD","FIXED UPC","FX RISK","LV CST AD","LIV CSTNS","LVING CST","ALL FX NS","ALLOW FX","FX FOOD","FOOD DILY","TRAVEL FIX","TRAV AD FX","TRAV DILY","TRANSPORT","DILIGENT","PERDIEM","PRDIEM AD","HLD ALLW","FX SHFT","OT1.0","OT1.0 ADJ","TOT1.0","TOT1.0ADJ","OT1.5","OT1.5 ADJ","TOT1.5","TOT1.5ADJ","OT2.0","OT2.0 ADJ","TOT2.0","TOT2.0ADJ","OT3.0","OT3.0 ADJ","TOT3.0","TOT3.0ADJ","RPLACEMNT","RPL L RFN","MOB NS NF","INCENT","INCT ADJ","SPC PAYMEN","INCEN NT","COMMSN","BNUS CLNT","BO TAX GA","GRDE ALLWF","GRADE ADJF","AWARDS","REWARDS","REIM TX OS","REIM NT OS","REF ASS RE","RE MT DPOS","RIM NT MM","RIM T MEM","HEAL CH UP","TER ER SP","TER IR ER","ALLOWANCE","SHIFT ALLW","SHIFT ADJ","ALLW HLD","CA DPR NS","GRAD AW NF","ALLW NT","UNIFRM CL","FOOD","ANNL RFN","TANNL RFN","TANNL R NS","ANNL R NS","DPSIT RFN","MOB SUB OH","REFUND TAX","WF CLNT","WELFA STAF","CASH ADV","FIDELITY","PERSON LV","L RF PRTR","SICK L AC","SCK LA NS","ANNL AC","ANNL A NS","DUTY CALL","BG CHK RF","OT ADJ","POSIT PRT","RISK ALLW","PPE AC","EXPEN NT","OVERNG NF","PREM LIFE","SSO EARN","PRTR_TT12","PRTR_TT13","HLTH C AC","PER L AC","PER LA NS","CRM AC RF","WAGE PRTR","SAL PRTNP","SAL PRTR","WAGE PRTR2","TWAGE PRT2","RFUND SSO","STD LO RF","COURT RFN","FEE RFUND","LOAN RFN","BNUS PRTR","HLTH C PR","TRAV PRT","TRA PR AD","LAPTOP","LAPTOP AD","DILI PRTR","FUND SUB","LIFE PR","LIFE PR RT","ACD PR","ACDPR RT","LFPR RT AC","LIFE PR AC","TPD PR","TPD PR RT","LIFE CL","LIFE CL RT","LFCL RT AC","LIFE CL AC","ACD CL","ACDCL RT","TPD CL","TPD CL RT","UNIFORM","UNIFRM AC","DILI SSO","WLFARE EE","WLFARE FA","REIM PRTR","FOOD PRTR","1 M NOTICE","OT FIX","FIX OT","T2A2","T2A3","TT11","TT21","TT31","TT41","TT51","TT81","T207","T208","HUSE FD D","ELEC&WTER","LOAN DD","FEE DD","CURT FEE D","COURT SAL","CURT BNUS","COURT TER","COURT OTH","STD LO DD","CMPUTER D","DEPOSIT","PRPERTY D","COMMSN DD","BONUS DD","OT DEDUCT","ASSET DD","WELFARE D","REIM DD","RIM TAX D","LWOP","TLWOP","MATERN DD","TMATERN D","CHSICK50","LEAVE DD","ABSENCE D","TABS D","LATE DD","EARLY DD","TLATE DD","WRK ERR D","SALARY DD","SAL DD NS","PRM FM D","MOB SUB D","HLTH EM D","ALL NFNTD","ALL NF TD","SHFT D","ALLW FX D","MOBILE D","DILI D SSO","POSIT D","CASH ADV D","FDELITY D","AWRD D NT","UNIF AC D","DILI D","PPE AC DD","HLTH AC D","CRME CHCK","WELFA CL D","ASST PR D","PRM LF D","TT12","TT13","AC VNDR D","FUND DD","RM MEMO D","ADVANCE D","CRME AC D","TZ73","TZ74","UNFRM CLD","AWARD DD","LIFE PR D","LIFPR DRT","ACD PR D","ACDPR D RT","LPR D R AC","LF PR D AC","TPD PR D","TPD PR DRT","LIFE CL D","LIFCL DRT","LF CL D AC","LCL D R AC","ACDCL D RT","ACD CL D","TPD CL D","TPD CL DRT","LIFE EM D","LIFEM DRT","LF EM D AC","TPD EM D","TPD EM DRT","LEM D R AC","HLT PR D","HLT PR DRT","HLT CL D","HLTCL DRT","HLT EM D","HLTEM DRT","AC PR D AC","ACP D R AC","AC CL D AC","ACCL D RAC","ACD EM D","ACD EM DRT","ACE D RTAC","AC EM D AC","PAH ADV","PAH FEE","GRD ADJ DF","TRAV D FIX","COSMETICS DD","T504","AC CL NT","AC CL DD NT","AC PR NT","AC PR DD NT","ACCL RTNT","ACCL DD RTNT","ACPR RTNT","ACPR DD RTNT","LF CLRT NT","LF CLRT DD NT","LF PRRT NT","LF PRRT DD NT","LIFE CL NT","LIFE CL DD NT","LIFE PR NT","LIFE PR DD NT","TPD CL NT","TPD CL D NT","TPD CL RT NT","TPD CL DRT NT","TPD PR NT","TPD PR D NT","TPD PR RT NT","TPD PR DRT NT","LFCL NT AC","LFCL DD NT AC","LFCLR NTAC","LFCLR DD NTAC","LFPR NT AC","LFPR DD NT AC","LFPRT NTAC","LFPRT DD NTAC","SHFT DILY","ACCOM NFIX","SHIFT PRTR","SICK NFEE","HLD NFEE","T553","HEAL CH ME","BANKRUPTCY RFN","PRTR_T2A3P","PRTR_T2A3C","PRTR_TZ74P","PRTR_TZ74C","INCOME"]);
+  const CODE_CAT = new Map();
+  for (const [k, list] of Object.entries(CATS)) for (const c of list) CODE_CAT.set(c, k);
+  for (const [k, list] of Object.entries(BEN)) for (const c of list) CODE_CAT.set(c, 'ben:' + k);
+  const CAT_LABEL = { fixed: 'fixed', variable: 'variable', reim: 'reim', benefit: 'benefit', severance: 'severance', sso: 'sso', income: 'INCOME', prtr: 'PRTR', blank: 'ว่าง' };
+  const CONDITION_GROUPS = ['No condition', 'Introduce By', 'Headcount', 'Headcount & Introduce By', 'Base Salary', 'Base salary & Introduce By', 'Contract Staff', 'Contract Staff & Introduce By', 'Contract Staff & Base Salary', 'Group Position & Contract Staff', 'Introduce By & Position', 'Introduce By & Base Salary & Headcount'];
 
-const CAT_LABELS = {
-  fixed:       'Fixed income',
-  variable:    'Variable income',
-  sso:         'Social Security (SSO)',
-  pvd:         'Provident Fund (PVD)',
-  health_ins:  'Health Insurance',
-  health_check:'Annual Health Check',
-  uniform:     'Uniform',
-  expense:     'Reimbursement / Expense',
-  compensation:'Severance / Compensation',
-};
-
-let pdfFile = null, xlsxFile = null, pdfDoc = null;
-let appState = { rates:{}, prtrCats:new Set(), nCols:2, company:'', xlsxFile:null };
-
-function pad4(arr) {
-  if (!arr || !arr.length) return [0,0,0,0];
-  const r = [...arr];
-  while (r.length < 4) r.push(r[r.length-1]);
-  return r.slice(0,4);
-}
-
-function extractPcts(text) {
-  // Normalize OCR artifact: 3-digit numbers like "418%" → "18%"
-  // Happens when OCR reads table row numbers fused with the actual percentage
-  const cleaned = text.replace(/(?<!\d)\d(\d{2}(?:\.\d+)?)\s*%/g, (match, rate) => {
-    const v = parseFloat(rate);
-    return (v > 0 && v <= 50) ? ' ' + rate + '%' : match;
-  });
-  const re = /(\d{1,3}(?:\.\d+)?)\s*%/g;
-  const out = [];
-  let m;
-  while ((m = re.exec(cleaned)) !== null) {
-    const v = parseFloat(m[1]);
-    // 0% is a real, explicit rate (e.g. "Health Insurance ... Client 0%") — must not be treated
-    // as "no percentage on this line", or the PRTR-proximity scan below mistakes it for blank
-    // and attributes it to a PRTR marker on a nearby line instead.
-    if (v >= 0 && v <= 100) out.push(v / 100);
-  }
-  return out;
-}
-
-function setStatus(msg, pct) {
-  document.getElementById('statusBox').classList.add('visible');
-  document.getElementById('statusText').textContent = msg;
-  document.getElementById('progressFill').style.width = pct + '%';
-}
-
-function detectCat(t) {
-  if (!t) return null;
-  if (/รายได/.test(t) && /ปรผ/.test(t)) return 'variable';
-  if (/Variable\s*income/i.test(t)) return 'variable';
-  if (/รายได/.test(t)) return 'fixed';
-  if (/Fixed\s*income/i.test(t)) return 'fixed';
-  if (/กองทนุ\s*สา\s*รอง|กองทุนส.{0,5}รอง|Provident\s*Fund/i.test(t)) return 'pvd';
-  if (/ประกนั\s*สขุ|ประกันสุข|Health\s*Ins/i.test(t)) return 'health_ins';
-  if (/ตรวจสขุ|ตรวจสุข|Health\s*Check|annual.*health/i.test(t)) return 'health_check';
-  if (/เครื่องแบบ|Uniform/i.test(t)) return 'uniform';
-  if (/รายจ่าย|ค่าใช.{0,8}ประสาน|Reimbursement|Expense/i.test(t)) return 'expense';
-  // "Workmen's Compensation Fund" is an unrelated statutory item (always PRTR, no % to read) —
-  // must not be lumped into the termination-Compensation/Severance category below, or its
-  // PRTR marker silently overwrites the real (Client, usually "actual + 3%") severance rate.
-  if (/Workmen|เงินทดแทน/i.test(t)) return null;
-  if (/เงินชดเชย|ค่าชดเชย|Compensation|Severance/i.test(t)) return 'compensation';
-  return null;
-}
-
-function extractRatesFromText(text) {
-  const rates = {};
-  const prtrCats = new Set();
-  const guessedCats = new Set(); // categories where no % was actually found in the text — value below is a hardcoded fallback, not read from the contract
-
-  const lines = text.split('\n');
-  for (const line of lines) {
-    // Skip PRTR's own signature block ("PRTR Group Public Company Limited" / "Labor Supplier: PRTR...") —
-    // it appears on every contract and is not a "this line item belongs to PRTR" signal.
-    if (/Labor\s*Supplier|Group\s*Public\s*Company|PCL\b/i.test(line)) continue;
-    if (!/\bPRTR\b/i.test(line)) continue;
-    const pcts = extractPcts(line);
-    if (pcts.length > 0) continue;
-    const cat = detectCat(line);
-    if (cat && cat !== 'fixed' && cat !== 'variable') prtrCats.add(cat);
-    // Only the immediately adjacent line — a ±3 window reaches into unrelated neighboring table
-    // rows once OCR/text-extraction flattens a table into loose lines (e.g. an unrelated
-    // "Expense..." row two lines away from a "...Fund PRTR N/A" row got wrongly tagged PRTR).
-    // ±1 still covers a category label and its "PRTR" marker landing on two wrapped lines of the
-    // *same* cell, which is the real-world case this loop exists for.
-    const idx = lines.indexOf(line);
-    for (let d = -1; d <= 1; d++) {
-      if (d === 0) continue;
-      const nearby = lines[idx + d];
-      if (!nearby) continue;
-      const c = detectCat(nearby);
-      if (c && c !== 'fixed' && c !== 'variable' && extractPcts(nearby).length === 0) prtrCats.add(c);
+  /* ============================ ZIP / XML ============================ */
+  const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+  async function pipe(u8, stream) { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer()); }
+  const inflate = (u8) => pipe(u8, new DecompressionStream('deflate-raw'));
+  const deflate = (u8) => pipe(u8, new CompressionStream('deflate-raw'));
+  async function readZip(buf) {
+    const u8 = new Uint8Array(buf); const dv = new DataView(u8.buffer);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) throw new Error('ไม่ใช่ไฟล์ .xlsx ที่ถูกต้อง');
+    const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true);
+    const files = new Map(); const dec = new TextDecoder();
+    for (let i = 0; i < n; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('ไฟล์ xlsx เสีย');
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+      const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+      const off = dv.getUint32(p + 42, true);
+      const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+      p += 46 + nlen + elen + clen;
+      if (name.endsWith('/')) continue;
+      const lnl = dv.getUint16(off + 26, true), lel = dv.getUint16(off + 28, true);
+      const data = u8.subarray(off + 30 + lnl + lel, off + 30 + lnl + lel + csize);
+      files.set(name, method === 0 ? data.slice() : await inflate(data));
     }
+    return files;
+  }
+  async function writeZip(files) {
+    const enc = new TextEncoder();
+    const order = [...files.keys()].sort((a, b) => (a === '[Content_Types].xml' ? -1 : b === '[Content_Types].xml' ? 1 : 0));
+    const parts = [], central = []; let offset = 0;
+    for (const name of order) {
+      const raw = files.get(name); const nb = enc.encode(name); const comp = await deflate(raw); const crc = crc32(raw);
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 8, true);
+      lh.setUint32(14, crc, true); lh.setUint32(18, comp.length, true); lh.setUint32(22, raw.length, true); lh.setUint16(26, nb.length, true);
+      parts.push(new Uint8Array(lh.buffer), nb, comp);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 8, true);
+      ch.setUint32(16, crc, true); ch.setUint32(20, comp.length, true); ch.setUint32(24, raw.length, true); ch.setUint16(28, nb.length, true); ch.setUint32(42, offset, true);
+      central.push(new Uint8Array(ch.buffer), nb);
+      offset += 30 + nb.length + comp.length;
+    }
+    const cdSize = central.reduce((s, a) => s + a.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, order.length, true); end.setUint16(10, order.length, true); end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+    return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  const dec = new TextDecoder(), enc = new TextEncoder();
+  const unesc = (s) => s.replace(/&(lt|gt|amp|quot|apos|#\d+|#x[0-9a-fA-F]+);/g, (m, e) => e === 'lt' ? '<' : e === 'gt' ? '>' : e === 'amp' ? '&' : e === 'quot' ? '"' : e === 'apos' ? "'" : e[1] === 'x' ? String.fromCodePoint(parseInt(e.slice(2), 16)) : String.fromCodePoint(parseInt(e.slice(1), 10)));
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const colNum = (c) => { let n = 0; for (const ch of c) n = n * 26 + ch.charCodeAt(0) - 64; return n; };
+  const colLet = (n) => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  const attr = (s, a) => { const m = s.match(new RegExp('\\b' + a + '="([^"]*)"')); return m ? unesc(m[1]) : null; };
+  const dirOf = (p) => p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '';
+  function resolvePath(base, target) {
+    if (target.startsWith('/')) return target.slice(1);
+    const out = (dirOf(base)).split('/').filter(Boolean);
+    for (const seg of target.split('/')) { if (seg === '..') out.pop(); else if (seg !== '.') out.push(seg); }
+    return out.join('/');
+  }
+  const relsOf = (p) => dirOf(p) + '_rels/' + p.slice(dirOf(p).length) + '.rels';
+  function parseRels(xml) {
+    const out = []; const re = /<Relationship\b([^>]*)\/?>/g; let m;
+    while ((m = re.exec(xml || ''))) out.push({ raw: m[0], id: attr(m[1], 'Id'), type: attr(m[1], 'Type') || '', target: attr(m[1], 'Target') || '', ext: attr(m[1], 'TargetMode') === 'External' });
+    return out;
+  }
+  function textOfSi(si) { let s = ''; const re = /<t\b[^>]*>([\s\S]*?)<\/t>|<t\b[^>]*\/>/g; let m; while ((m = re.exec(si))) s += m[1] ? unesc(m[1]) : ''; return s; }
+
+  function openWorkbook(files) {
+    const txt = (p) => files.has(p) ? dec.decode(files.get(p)) : null;
+    const wb = txt('xl/workbook.xml'); if (!wb) throw new Error('ไม่พบ xl/workbook.xml');
+    const rels = parseRels(txt('xl/_rels/workbook.xml.rels'));
+    const sheets = []; const re = /<sheet\b([^>]*?)\/?>/g; let m;
+    while ((m = re.exec(wb))) {
+      const rid = attr(m[1], 'r:id'); const rel = rels.find((r) => r.id === rid);
+      sheets.push({ name: attr(m[1], 'name'), rid, path: rel ? resolvePath('xl/workbook.xml', rel.target) : null, raw: m[0] });
+    }
+    const sst = []; const ssx = txt('xl/sharedStrings.xml');
+    if (ssx) { const r2 = /<si>([\s\S]*?)<\/si>|<si\/>/g; let s; while ((s = r2.exec(ssx))) sst.push(s[1] ? textOfSi(s[1]) : ''); }
+    return { files, txt, wb, rels, sheets, sst };
   }
 
-  const fixedBlockRe = /(?:Fixed\s*income|รายได[^\n]{0,30}(?:คงที|คงท|fixed))[^\n]*\n([\s\S]{0,600}?)(?=(?:Variable\s*income|รายได[^\n]{0,30}(?:แปร|ปรผ)|Social\s*Security|กองทนุ|Provident|$))/i;
-  const varBlockRe   = /(?:Variable\s*income|รายได[^\n]{0,30}(?:แปร|ปรผ))[^\n]*\n([\s\S]{0,400}?)(?=(?:Social\s*Security|SSO|กองทนุ|Provident|Expense|รายจ่าย|$))/i;
-
-  const fm = text.match(fixedBlockRe);
-  const vm = text.match(varBlockRe);
-
-  const fixedLinePcts = [];
-  const varLinePcts = [];
-  for (const line of lines) {
-    const pcts = extractPcts(line);
-    if (!pcts.length) continue;
-    const cat = detectCat(line);
-    if (cat === 'fixed') fixedLinePcts.push(...pcts);
-    if (cat === 'variable') varLinePcts.push(...pcts);
-  }
-
-  const fp = fm ? extractPcts(fm[0]) : fixedLinePcts;
-  const vp = vm ? extractPcts(vm[0]) : varLinePcts;
-
-  // Fewer than 4 values found is the telltale sign of a 4-tier table that OCR partially dropped a
-  // row from (seen in practice: a tier's digit misread away entirely). A lone single value is only
-  // trustworthy as "this contract genuinely has one flat rate" if the Fixed/Variable sibling block
-  // *also* resolved to 0-1 values — if the sibling clearly found several tiers, this one's lone
-  // value is more likely a partially-dropped 4-tier table too. Still use whatever was found rather
-  // than discard it, but flag anything short of a clean match so it gets a manual check.
-  if (fp.length >= 4) rates.fixed = fp.slice(0,4);
-  else if (fp.length === 1 && vp.length <= 1) rates.fixed = pad4(fp);
-  else if (fp.length > 0) { rates.fixed = pad4(fp); guessedCats.add('fixed'); }
-  else guessedCats.add('fixed');
-
-  if (vp.length >= 4) rates.variable = vp.slice(0,4);
-  else if (vp.length === 1 && fp.length <= 1) rates.variable = pad4(vp);
-  else if (vp.length > 0) { rates.variable = pad4(vp); guessedCats.add('variable'); }
-  else guessedCats.add('variable');
-
-  // Some contracts don't split Fixed/Variable at all — one flat "Contract employee's income"
-  // rate covers both. Only kicks in when the dedicated Fixed/Variable blocks above found nothing.
-  if (guessedCats.has('fixed') && guessedCats.has('variable')) {
-    const cm = text.match(/Contract\s*employee.?s?\s*income[\s\S]{0,200}?(\d+(?:\.\d+)?)\s*%/i);
-    if (cm) {
-      const v = parseFloat(cm[1]) / 100;
-      if (v >= 0 && v <= 1) {
-        rates.fixed = pad4([v]); rates.variable = pad4([v]);
-        guessedCats.delete('fixed'); guessedCats.delete('variable');
+  // parse a worksheet: rows Map(rowNum -> Map(col -> {v, s, t})) ; value typed
+  function parseSheet(xml, sst) {
+    const rows = new Map();
+    const sd = xml.indexOf('<sheetData'); const se = xml.indexOf('</sheetData>');
+    const body = sd >= 0 && se > sd ? xml.slice(sd, se) : '';
+    const rre = /<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g; let rm;
+    while ((rm = rre.exec(body))) {
+      const r = +attr(rm[1], 'r'); const cells = new Map();
+      const cre = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g; let cm;
+      while ((cm = cre.exec(rm[2] || ''))) {
+        const ref = attr(cm[1], 'r'); const col = colNum(ref.replace(/\d+/g, ''));
+        const t = attr(cm[1], 't'); const s = attr(cm[1], 's'); const inner = cm[2] || '';
+        let v = null; const vm = inner.match(/<v>([\s\S]*?)<\/v>/);
+        if (t === 's' && vm) v = sst[+vm[1]];
+        else if (t === 'inlineStr') v = textOfSi(inner);
+        else if (t === 'str' || t === 'e') v = vm ? unesc(vm[1]) : null;
+        else if (t === 'b') v = vm ? vm[1] === '1' : null;
+        else if (vm) v = +vm[1];
+        cells.set(col, { v, s, t });
       }
+      rows.set(r, cells);
     }
+    return rows;
   }
+  const cellV = (rows, r, c) => { const row = rows.get(r); const x = row && row.get(c); return x ? x.v : null; };
 
-  function findRate(patterns, def, catKey) {
-    for (const pat of patterns) {
-      // A keyword can legitimately appear more than once (a formal category row, PLUS an
-      // incidental mention elsewhere, e.g. "...or Provident fund, or etc." inside an unrelated
-      // "any subsequent amendment to the Labor Law" row). Check every occurrence's nearby %,
-      // not just the first: if they all agree, that's confident; if they disagree, we can't tell
-      // which one is the real rate from text alone — fall through to a flagged default instead
-      // of confidently reporting a possibly-wrong value.
-      const re = new RegExp(pat, 'gi');
-      const found = [];
-      let km;
-      while ((km = re.exec(text)) !== null) {
-        const windowText = text.slice(km.index + km[0].length, km.index + km[0].length + 200);
-        const m = windowText.match(/(\d+(?:\.\d+)?)\s*%/);
-        if (m) { const v = parseFloat(m[1]); if (v >= 0 && v <= 100) found.push(v / 100); }
-      }
-      const uniq = [...new Set(found)];
-      if (uniq.length === 1) return uniq[0];
+  /* ============================ PDF / OCR ============================ */
+  function removeTableLines(canvas) {
+    const ctx = canvas.getContext('2d'); const w = canvas.width, h = canvas.height;
+    const img = ctx.getImageData(0, 0, w, h); const d = img.data;
+    const dark = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) dark[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) < 300 ? 1 : 0;
+    const kill = new Uint8Array(w * h); const minH = Math.round(w * 0.06), minV = Math.round(h * 0.02);
+    for (let y = 0; y < h; y++) { let run = 0; for (let x = 0; x <= w; x++) { if (x < w && dark[y * w + x]) run++; else { if (run >= minH) for (let k = x - run; k < x; k++) kill[y * w + k] = 1; run = 0; } } }
+    for (let x = 0; x < w; x++) { let run = 0; for (let y = 0; y <= h; y++) { if (y < h && dark[y * w + x]) run++; else { if (run >= minV) for (let k = y - run; k < y; k++) kill[k * w + x] = 1; run = 0; } } }
+    for (let i = 0; i < w * h; i++) if (kill[i]) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 255; }
+    ctx.putImageData(img, 0, 0);
+  }
+  // text layer → lines: map each item to page (viewport) coordinates so rotated pages work, then group by baseline
+  function layerLines(items, vp) {
+    const rows = [];
+    for (const it of items) {
+      if (!it.str || !it.str.trim()) continue;
+      const t = pdfjsLib.Util.transform(vp.transform, it.transform);
+      const x = t[4], y = t[5], h = Math.hypot(t[2], t[3]) || 8;
+      let row = rows.find((r) => Math.abs(r.y - y) < Math.max(2, h * 0.4));
+      if (!row) { row = { y, parts: [] }; rows.push(row); }
+      row.parts.push({ x, s: it.str });
     }
-    guessedCats.add(catKey);
-    return def;
+    rows.sort((a, b) => a.y - b.y);
+    return rows.map((r) => r.parts.sort((a, b) => a.x - b.x).map((p) => p.s).join(' ')).join('\n');
   }
-
-  if (!prtrCats.has('pvd'))        rates.pvd         = pad4([findRate(['Provident Fund','กองทนุ\\s*สา\\s*รอง','กองทุนส.{0,5}รอง'], 0.05, 'pvd')]);
-  if (!prtrCats.has('health_ins')) rates.health_ins  = pad4([findRate(['Health Ins','ประกนั\\s*สขุ','ประกันสุข'], 0.05, 'health_ins')]);
-  if (!prtrCats.has('health_check')) rates.health_check = pad4([findRate(['Health Check','ตรวจสขุ','ตรวจสุข'], 0.05, 'health_check')]);
-  if (!prtrCats.has('uniform'))    rates.uniform     = pad4([findRate(['Uniform','เครื่องแบบ'], 0.05, 'uniform')]);
-  // "Expense" alone is too generic — it shows up incidentally in unrelated clauses (e.g. a
-  // severance clause billing "such expense from the Client"). Require the fuller category phrase.
-  if (!prtrCats.has('expense'))    rates.expense     = pad4([findRate(['Reimbursement','Expense\\s+(?:requested|for\\s+contact)','รายจ่าย','ค่าใช.{0,8}ประสาน'], 0.10, 'expense')]);
-  if (!prtrCats.has('compensation')) {
-    const cm = text.match(/(?:compensation|ชดเชย)[\s\S]{0,200}?(?:plus|บวก)\s+(\d+(?:\.\d+)?)\s*%/i);
-    if (cm) rates.compensation = pad4([parseFloat(cm[1])/100]);
-    else { rates.compensation = pad4([0.03]); guessedCats.add('compensation'); }
-  }
-  rates.sso = [0,0,0,0];
-
-  return { rates, prtrCats, guessedCats };
-}
-
-// ── n_cols: supports 1, 2, 3, 4 ──────────────────────────────────────────────
-function detectNCols(rates) {
-  const f = pad4(rates.fixed || [0.20]);
-  if (f[0]===f[1] && f[1]===f[2] && f[2]===f[3]) return 1;
-  if (f[1]===f[2] && f[2]===f[3]) return f[0]!==f[1] ? 2 : 1;
-  if (f[2]===f[3]) return 3;
-  return 4;
-}
-
-function overrideNCols(val) {
-  if (!document.getElementById('resultCard').classList.contains('visible')) return;
-  appState.nCols = parseInt(val);
-  renderResult();
-}
-
-function extractCompany(text, filename) {
-  const thaiCo = text.match(/บริษัท\s+([^\n,()]{3,60}?)\s*(?:จำกัด(?:\s*\(มหาชน\))?)/g) || [];
-  for (const co of thaiCo) {
-    if (!/PRTR/i.test(co) && !/พีอาร์/i.test(co)) return co.trim().replace(/\s+/g,' ');
-  }
-  const enCo = text.match(/([A-Z][A-Za-z\s&.,()-]{4,60}(?:Limited|Ltd\.?|Co\.?,?\s*Ltd\.?|PCL|Inc\.?))/g) || [];
-  for (const co of enCo) {
-    if (!/PRTR/i.test(co)) return co.trim().replace(/\s+/g,' ');
-  }
-  let name = filename.replace(/\.pdf$/i,'').trim();
-  name = name.replace(/(?:_?OUT[-_]\d+[-_]\d+[-_][\d\w-]*)$/i,'').trim();
-  name = name.replace(/_?(Completely[_ ]?Signed|signed|Complete|รับรอง).*/gi,'').trim();
-  name = name.replace(/[_-]+/g,' ').trim();
-  return name.length > 3 ? name : 'Unknown Company';
-}
-
-async function extractText(pdf) {
-  let text = '';
-  const pageLens = [];
-  for (let p = 1; p <= pdf.numPages; p++) {
-    const page = await pdf.getPage(p);
-    const content = await page.getTextContent();
-    const pageText = content.items.map(i => i.str).join(' ');
-    pageLens.push(pageText.replace(/\s+/g,'').length);
-    text += pageText + '\n';
-  }
-  return { text, pageLens };
-}
-
-async function runOCR() {
-  if (!pdfDoc) return;
-  document.getElementById('ocrNotice').classList.remove('visible');
-  document.getElementById('resultCard').classList.remove('visible');
-  setStatus('กำลัง OCR... อาจใช้เวลา 1–3 นาที (PDF สแกน)', 5);
-  const worker = await Tesseract.createWorker('tha+eng', 1, { logger: () => {} });
-  let text = '';
-  for (let p = 1; p <= pdfDoc.numPages; p++) {
-    setStatus(`OCR หน้า ${p} / ${pdfDoc.numPages}...`, 5 + (p / pdfDoc.numPages) * 80);
-    const page = await pdfDoc.getPage(p);
-    const vp = page.getViewport({ scale: 3.5 }); // higher scale → fewer digit misreads (e.g. "11%" read as "1%")
-    const canvas = document.createElement('canvas');
-    canvas.width = vp.width; canvas.height = vp.height;
-    await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
-    const { data: { text: t } } = await worker.recognize(canvas);
-    text += t + '\n';
-  }
-  await worker.terminate();
-  setStatus('OCR เสร็จแล้ว ✅', 100);
-  processText(text, true);
-}
-
-function processText(text, viaOCR) {
-  const { rates, prtrCats, guessedCats } = extractRatesFromText(text);
-  if (!rates.fixed)    { rates.fixed    = pad4([0.20]); guessedCats.add('fixed'); }
-  if (!rates.variable) { rates.variable = pad4([(rates.fixed||[0.15])[0]]); guessedCats.add('variable'); }
-  const nCols = detectNCols(rates);
-  const company = extractCompany(text, pdfFile ? pdfFile.name : 'Contract');
-  appState = { rates, prtrCats, guessedCats, viaOCR: !!viaOCR, nCols, company, xlsxFile };
-  renderResult();
-}
-
-// A page with a real (non-scanned) text layer from a legal contract always yields well over
-// 20 characters, even on a mostly-blank page (header/footer/page-number text alone clears that).
-// A page that's actually a scanned/rasterized image returns ~0. Checking per-page — not just
-// overall document length — catches contracts where only SOME pages (e.g. a signed-and-rescanned
-// Addendum) lack a text layer while the rest of the contract reads fine.
-const BLANK_PAGE_CHARS = 20;
-
-async function processFiles() {
-  document.getElementById('resultCard').classList.remove('visible');
-  document.getElementById('ocrNotice').classList.remove('visible');
-  setStatus('กำลังเปิด PDF...', 10);
-  try {
-    const buf = await pdfFile.arrayBuffer();
-    pdfDoc = await pdfjsLib.getDocument({ data: buf }).promise;
-    setStatus('กำลังอ่านข้อความ...', 30);
-    const { text, pageLens } = await extractText(pdfDoc);
-    setStatus('วิเคราะห์...', 70);
-    const hasBlankPage = pageLens.some(len => len < BLANK_PAGE_CHARS);
-    if (text.replace(/\s+/g,'').length < 200 || hasBlankPage) {
-      setStatus('เจอหน้าที่อ่านข้อความไม่ได้ (อาจเป็นภาพสแกน) — กำลังลอง OCR อัตโนมัติ...', 100);
-      await runOCR();
-      return;
-    }
-    setStatus('อ่านสัญญาเสร็จแล้ว ✅', 100);
-    processText(text);
-  } catch (err) {
-    setStatus('❌ เกิดข้อผิดพลาด: ' + err.message, 0);
-    console.error(err);
-  }
-}
-
-function renderResult() {
-  const { rates, prtrCats, guessedCats, viaOCR, nCols, company } = appState;
-  // Sync dropdown
-  const sel = document.getElementById('nColsSelect');
-  if (sel) sel.value = String(nCols);
-  const colLabel = nCols===4 ? '4 Conditions (J/K/L/M)' : nCols===3 ? '3 Conditions (J/K/L)' : nCols===2 ? '2 Conditions (J, K)' : '1 Condition (J)';
-  document.getElementById('metaRow').innerHTML = `
-    <div class="meta-chip">🏢 <strong>${company}</strong></div>
-    <div class="meta-chip">📊 ${colLabel}</div>
-  `;
-  let banners = '';
-  if (viaOCR) {
-    banners += `<div class="warn-banner">🔍 ค่าด้านล่างอ่านมาจาก OCR (สัญญาเป็นไฟล์สแกน) — OCR อาจอ่านตัวเลขผิดได้ (เช่น "11%" อ่านเป็น "1%") กรุณาเทียบกับ Addendum ในสัญญาจริงทุกค่าก่อนกด Generate</div>`;
-  }
-  if (prtrCats.size > 0) {
-    const names = [...prtrCats].map(c => CAT_LABELS[c] || c).join(', ');
-    banners += `<div class="prtr-banner">📌 รายการที่ PRTR รับผิดชอบ (จะใส่ "PRTR"): <strong>${names}</strong></div>`;
-  }
-  if (banners) {
-    document.getElementById('prtrBanner').innerHTML = banners;
-  } else {
-    document.getElementById('prtrBanner').innerHTML = '';
-  }
-  if (guessedCats && guessedCats.size > 0) {
-    const names = [...guessedCats].map(c => CAT_LABELS[c] || c).join(', ');
-    document.getElementById('prtrBanner').innerHTML +=
-      `<div class="warn-banner">⚠️ อ่านค่า % ของรายการนี้จากสัญญาไม่เจอ — ใช้ค่า default ไปก่อน กรุณาเช็คกับสัญญาจริงแล้วแก้ในตารางด้านล่าง: <strong>${names}</strong></div>`;
-  }
-  ['th_K','th_L','th_M'].forEach((id,i) => {
-    document.getElementById(id).style.display = (i+1) < nCols ? '' : 'none';
-  });
-  const ORDER = ['fixed','variable','sso','pvd','health_ins','health_check','uniform','expense','compensation'];
-  let html = '';
-  for (const cat of ORDER) {
-    const label = CAT_LABELS[cat] || cat;
-    const isPRTR = prtrCats.has(cat);
-    const isGuessed = guessedCats && guessedCats.has(cat);
-    const r = pad4(rates[cat] || [0]);
-    html += `<tr><td class="cat-label">${label}${isGuessed ? ' <span class="guess-icon" title="ค่า default ไม่ได้อ่านจากสัญญา">⚠️</span>' : ''}</td>`;
-    for (let i = 0; i < 4; i++) {
-      const show = i < nCols ? '' : ' style="display:none"';
-      const warnCls = isGuessed ? ' is-guessed' : '';
-      if (cat === 'sso') {
-        html += `<td${show}><input class="rate-input" type="number" id="r_${cat}_${i}" value="0" min="0" max="100" step="0.5"><span class="pct-label">%</span></td>`;
-      } else if (isPRTR) {
-        html += `<td${show}><span class="prtr-badge">PRTR</span></td>`;
-      } else {
-        html += `<td${show}><input class="rate-input${warnCls}" type="number" id="r_${cat}_${i}" value="${(r[i]*100).toFixed(1)}" min="0" max="100" step="0.5"><span class="pct-label">%</span></td>`;
-      }
-    }
-    html += '</tr>';
-  }
-  document.getElementById('rateBody').innerHTML = html;
-  document.getElementById('resultCard').classList.add('visible');
-  document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-}
-
-async function generateExcel() {
-  const btn = document.getElementById('generateBtn');
-  btn.disabled = true;
-  btn.textContent = '⏳ กำลังสร้างไฟล์...';
-  try {
-    const { prtrCats, nCols, company } = appState;
-    const rates = {};
-    const ORDER = ['fixed','variable','sso','pvd','health_ins','health_check','uniform','expense','compensation'];
-    for (const cat of ORDER) {
-      if (prtrCats.has(cat)) continue;
-      const vals = [];
-      for (let i = 0; i < 4; i++) {
-        const el = document.getElementById(`r_${cat}_${i}`);
-        vals.push(el ? parseFloat(el.value) / 100 || 0 : (appState.rates[cat] || [0])[i] || 0);
-      }
-      rates[cat] = vals;
-    }
-    rates.sso = [0,0,0,0];
-
-    const buf = await appState.xlsxFile.arrayBuffer();
-    const wb = XLSX.read(buf, { type: 'array', cellStyles: true });
-    const WS_NAME = '3. Form Fee tabel 22.05.26';
-    const ws = wb.Sheets[WS_NAME];
-    if (!ws) throw new Error(`ไม่พบ sheet "${WS_NAME}" ใน Excel`);
-    const range = XLSX.utils.decode_range(ws['!ref']);
-
-    for (let row = 3; row <= range.e.r; row++) {
-      const costCell = ws[XLSX.utils.encode_cell({ r: row, c: 8 })];
-      const cost = costCell ? String(costCell.v).trim() : '';
-      if (cost === 'PRTR') {
-        for (const c of [9,10,11,12]) ws[XLSX.utils.encode_cell({ r:row, c })] = { v: 'PRTR', t: 's' };
-        continue;
-      }
-      if (cost !== 'CLNT') continue;
-      const acctCell = ws[XLSX.utils.encode_cell({ r: row, c: 4 })];
-      const acct = acctCell ? String(acctCell.v).trim() : '';
-      const payCell = ws[XLSX.utils.encode_cell({ r: row, c: 6 })];
-      const pay = payCell ? String(payCell.v).trim() : '';
-      const hdrCell = ws[XLSX.utils.encode_cell({ r: row, c: 3 })];
-      const hdr = hdrCell ? String(hdrCell.v).trim() : '';
-      let cat;
-      if (pay === '1 M NOTICE' || /Severance/i.test(hdr)) cat = 'compensation';
-      else cat = ACCOUNT_MAP[acct];
-      if (!cat) continue;
-      const isPRTR = prtrCats.has(cat);
-      const r = pad4(rates[cat] || [0,0,0,0]);
-      [9,10,11,12].forEach((c, i) => {
-        const addr = XLSX.utils.encode_cell({ r: row, c });
-        if (i < nCols) {
-          if (isPRTR) {
-            ws[addr] = { v: 'PRTR', t: 's' };
-          } else {
-            ws[addr] = { ...(ws[addr]||{}), v: r[i], t: 'n', z: '0.0%' };
+  async function readPdf(buf, onProgress) {
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+    const pages = []; let worker = null, ocrCount = 0, lang = 'eng';
+    try {
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const tc = await page.getTextContent();
+        let text = layerLines(tc.items, page.getViewport({ scale: 1 }));
+        let ocr = false;
+        const vp = page.getViewport({ scale: 3 });
+        const canvas = document.createElement('canvas'); canvas.width = vp.width; canvas.height = vp.height;
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+        const preview = (() => { const c = document.createElement('canvas'); c.width = Math.round(vp.width / 3); c.height = Math.round(vp.height / 3); c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.8); })();
+        if (text.replace(/\s/g, '').length < 80) {
+          onProgress(p, pdf.numPages, true);
+          if (!worker) {
+            worker = await Tesseract.createWorker(lang, 1, { logger: () => {} });
+            await worker.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
           }
-        } else {
-          delete ws[addr];
-        }
-      });
-    }
-
-    XLSX.writeFile(wb, `Master - Fee tebla_${company}.xlsx`);
-    btn.textContent = '✅ ดาวน์โหลดเสร็จแล้ว!';
-    setTimeout(() => { btn.disabled = false; btn.textContent = '🚀 Generate Fee Table'; }, 3000);
-  } catch (err) {
-    btn.disabled = false;
-    btn.textContent = '❌ เกิดข้อผิดพลาด';
-    alert('Error: ' + err.message);
-    console.error(err);
+          removeTableLines(canvas);
+          let r = (await worker.recognize(canvas)).data.text;
+          // Thai-language contract: switch to tha+eng once and re-read
+          if (lang === 'eng' && ocrCount === 0 && !/\b(contract|agreement|labor|supplier|employee|client)\b/i.test(r)) {
+            await worker.terminate(); lang = 'tha+eng';
+            worker = await Tesseract.createWorker(lang, 1, { logger: () => {} });
+            await worker.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+            r = (await worker.recognize(canvas)).data.text;
+          }
+          text = r; ocr = true; ocrCount++;
+        } else onProgress(p, pdf.numPages, false);
+        pages.push({ p, text, ocr, preview });
+      }
+    } finally { if (worker) await worker.terminate(); }
+    return { pages, ocrCount, lang, numPages: pdf.numPages };
   }
-}
 
-document.getElementById('pdfInput').addEventListener('change', e => {
-  const f = e.target.files[0]; if (!f) return;
-  pdfFile = f;
-  document.getElementById('pdfBox').classList.add('done');
-  document.getElementById('pdfHint').textContent = f.name;
-  if (xlsxFile) processFiles();
-});
+  /* ============================ Contract parser ============================ */
+  const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  const TH_MONTHS = [['มกราคม', 'ม.ค.'], ['กุมภาพันธ์', 'ก.พ.'], ['มีนาคม', 'มี.ค.'], ['เมษายน', 'เม.ย.'], ['พฤษภาคม', 'พ.ค.'], ['มิถุนายน', 'มิ.ย.'], ['กรกฎาคม', 'ก.ค.'], ['สิงหาคม', 'ส.ค.'], ['กันยายน', 'ก.ย.'], ['ตุลาคม', 'ต.ค.'], ['พฤศจิกายน', 'พ.ย.'], ['ธันวาคม', 'ธ.ค.']];
+  const iso = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  function findDates(s) {
+    const out = [];
+    const re = /(\d{1,2})\s*(?:st|nd|rd|th|[%*"'”“’°])?\s+(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?,?\s+(\d{4})/gi;
+    let m;
+    while ((m = re.exec(s))) { let y = +m[3]; if (y > 2400) y -= 543; out.push({ i: m.index, v: iso(y, MONTHS[m[2].slice(0, 3).toLowerCase()], +m[1]) }); }
+    const re2 = /(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(\d{4})/gi;
+    while ((m = re2.exec(s))) { let y = +m[3]; if (y > 2400) y -= 543; out.push({ i: m.index, v: iso(y, MONTHS[m[1].slice(0, 3).toLowerCase()], +m[2]) }); }
+    TH_MONTHS.forEach(([full, abbr], idx) => {
+      const r3 = new RegExp('(\\d{1,2})\\s*(?:' + full + '|' + abbr.replace(/\./g, '\\.') + ')\\s*(?:พ\\.ศ\\.|ค\\.ศ\\.)?\\s*(\\d{4})', 'g');
+      while ((m = r3.exec(s))) { let y = +m[2]; if (y > 2400) y -= 543; out.push({ i: m.index, v: iso(y, idx + 1, +m[1]) }); }
+    });
+    return out.sort((a, b) => a.i - b.i);
+  }
+  const AGR_RE = /[OQ0]UT\s*-?\s*(\d{1,2})\s*-\s*(\d{4})\s*-\s*(\d{3,6})\s*-?\s*R\s*(\d{1,2})/i;
+  const normAgr = (m) => `OUT-${+m[1]}-${m[2]}-${m[3]}-R${+m[4]}`;
+  function lastPct(line) {
+    const re = /(\d{1,2}(?:[.,]\d{1,2})?|[oO])\s*%/g; let m, v = null;
+    while ((m = re.exec(line))) v = /[oO]/.test(m[1]) ? 0 : parseFloat(m[1].replace(',', '.'));
+    return v;
+  }
+  const allPcts = (line) => { const out = []; const re = /(\d{1,2}(?:[.,]\d{1,2})?)\s*%/g; let m; while ((m = re.exec(line))) out.push(parseFloat(m[1].replace(',', '.'))); return out; };
+  const payerOf = (line) => /\bClient\b|ลูกค้า|ผู้ว่าจ้าง/i.test(line) ? 'Client' : /\bPRTR\b|ผู้รับจ้าง/.test(line) ? 'PRTR' : null;
 
-document.getElementById('xlsxInput').addEventListener('change', e => {
-  const f = e.target.files[0]; if (!f) return;
-  xlsxFile = f; appState.xlsxFile = f;
-  document.getElementById('xlsxBox').classList.add('done');
-  document.getElementById('xlsxHint').textContent = f.name;
-  if (pdfFile) processFiles();
-  if (document.getElementById('resultCard').classList.contains('visible')) appState.xlsxFile = f;
-});
-
-['pdfBox','xlsxBox'].forEach(boxId => {
-  const box = document.getElementById(boxId);
-  box.addEventListener('dragover', e => { e.preventDefault(); box.classList.add('drag-over'); });
-  box.addEventListener('dragleave', () => box.classList.remove('drag-over'));
-  box.addEventListener('drop', e => {
-    e.preventDefault(); box.classList.remove('drag-over');
-    const f = e.dataTransfer.files[0]; if (!f) return;
-    if (boxId === 'pdfBox') {
-      pdfFile = f;
-      document.getElementById('pdfBox').classList.add('done');
-      document.getElementById('pdfHint').textContent = f.name;
-    } else {
-      xlsxFile = f; appState.xlsxFile = f;
-      document.getElementById('xlsxBox').classList.add('done');
-      document.getElementById('xlsxHint').textContent = f.name;
+  function parseContract(pages, fileName) {
+    const notes = []; const all = pages.map((p) => p.text).join('\n');
+    const res = { notes, fileName };
+    // ---- agreement no.
+    const fm = fileName.match(AGR_RE); const tm = all.match(AGR_RE);
+    res.agreement = fm ? normAgr(fm) : tm ? normAgr(tm) : '';
+    res.agreementFile = fm ? normAgr(fm) : null; res.agreementText = tm ? normAgr(tm) : null;
+    if (res.agreementFile && res.agreementText && res.agreementFile !== res.agreementText) notes.push({ k: 'err', t: `เลขสัญญาในชื่อไฟล์ (${res.agreementFile}) ไม่ตรงกับที่พิมพ์ในสัญญา (${res.agreementText}) — ตรวจว่าเป็นไฟล์ถูกฉบับ` });
+    if (/addendum/i.test(fileName)) notes.push({ k: 'warn', t: 'ไฟล์นี้เป็น Addendum — ถ้าไม่มีตาราง rate (เช่น แก้ payment term / เพิ่มบริษัทในเครือ) rate จะไม่เปลี่ยน ต้องใช้สัญญาหลักหรือ addendum ที่มีตาราง rate' });
+    res.revision = (res.agreement.match(/-R(\d+)$/) || [])[1];
+    res.signed = /signed/i.test(fileName) || /docusign/i.test(all);
+    // ---- customer name
+    const cm = all.match(/\bAnd\s*\n\s*([^\n]{3,80}?(?:Limited|Ltd\.?|Co\.,?\s*Ltd\.?|Corporation|Inc\.?))/i) || all.match(/,\s*and\s+([A-Z][^\n]{2,80}?(?:Limited|Ltd\.?))\s+whose/);
+    res.customer = cm ? cm[1].trim() : (fileName.split(/_OUT/i)[0] || '').replace(/_/g, ' ');
+    // ---- contract period
+    const lines = all.split('\n');
+    let period = null;
+    for (let i = 0; i < lines.length && !period; i++) {
+      if (!/commenc|effective\s+for|from\s+\d|starting\s+date|ระยะเวลา|มีผลบังคับ|ตั้งแต่วันที่/i.test(lines[i])) continue;
+      if (/Version\s*\d|Effective\s+\d{1,2}\s+\w+\s+\d{4}\)/i.test(lines[i])) continue;
+      const ds = findDates(lines.slice(i, i + 3).join(' '));
+      if (ds.length >= 2) period = [ds[0].v, ds[1].v];
+      else if (ds.length === 1 && /open|ไม่มีกำหนด|until terminated/i.test(lines.slice(i, i + 3).join(' '))) period = [ds[0].v, null];
     }
-    if (pdfFile && xlsxFile) processFiles();
+    res.start = period ? period[0] : ''; res.end = period ? period[1] : '';
+    res.openEnd = !!period && !period[1];
+    if (!period) notes.push({ k: 'warn', t: 'หาวันเริ่ม/สิ้นสุดสัญญาไม่เจอ — กรอก Start/End date เอง' });
+
+    // ---- rate section
+    let s0 = lines.findIndex((l) => /Monthly\s*(Management\s*)?Fee|Monthly Fee and another|Fee Structure|ค่าบริการรายเดือน|ค่าธรรมเนียมการจัดการ/i.test(l));
+    if (s0 < 0) s0 = 0;
+    let s1 = lines.findIndex((l, i) => i > s0 && /Other\s*Fees|ค่าบริการอื่น/i.test(l));
+    if (s1 < 0) s1 = lines.length;
+    const sec = lines.slice(s0, s1);
+    res.rateSectionFound = s0 > 0;
+    const idx = (re, from = 0) => { for (let i = from; i < sec.length; i++) if (re.test(sec[i])) return i; return -1; };
+    const fi = idx(/Fixed\s*income|รายได้\S{0,6}(?:คงที่|ประจำ)/i);
+    const vi = idx(/Variable\s*income|รายได้\S{0,6}(?:ผันแปร|ไม่คงที่|ไม่ประจำ)/i, Math.max(fi, 0));
+    const endRe = /Expense|requested\s+by|3\S{0,3}\s*Party|Actual\s+expense|ค่าใช้จ่าย|Social\s*Security|ประกันสังคม|Provident|Workmen|Minimum/i;
+    const ei = idx(endRe, Math.max(vi, fi, 0) + 1);
+    const block = (a, b) => (a < 0 ? [] : sec.slice(a, b < 0 ? Math.min(sec.length, a + 14) : b));
+    const fixedLines = block(fi, vi > fi ? vi : ei);
+    const varLines = vi >= 0 ? block(vi, ei) : [];
+    const parseBlock = (bl) => {
+      const pcts = []; for (const l of bl) { const v = lastPct(l); if (v !== null && !/VAT/i.test(l)) pcts.push(v); }
+      const txt = bl.join(' ');
+      const hc = []; let m;
+      const rr = /(\d{1,4})\s*[-–~]\s*(\d{1,4})\s*(?:Persons?|persons?|คน|HCs?|staffs?|employees?|heads?)/gi;
+      while ((m = rr.exec(txt))) hc.push({ lo: +m[1], hi: +m[2], i: m.index });
+      const ro = /(\d{1,4})\s*(?:Persons?|คน|HCs?|staffs?|employees?|heads?)\s*(?:onwards?|and\s+above|or\s+more|ขึ้นไป)/gi;
+      while ((m = ro.exec(txt))) hc.push({ lo: +m[1], hi: null, i: m.index });
+      const ro2 = /(?:more\s+than|over|มากกว่า)\s*(\d{1,4})\s*(?:Persons?|คน|HCs?|staffs?)/gi;
+      while ((m = ro2.exec(txt))) hc.push({ lo: +m[1] + 1, hi: null, i: m.index });
+      const uniq = []; for (const t of hc.sort((a, b) => a.lo - b.lo)) if (!uniq.some((u) => u.lo === t.lo)) uniq.push(t);
+      const intro = [];
+      const ri = /(?:recruited|introduced|sourced)\s+by\s+(?:the\s+)?(PRTR|Client)|สรรหาโดย\s*(PRTR|ลูกค้า|ผู้ว่าจ้าง)/gi;
+      while ((m = ri.exec(txt))) { const w = (m[1] || m[2]); const k = /PRTR/i.test(w) ? 'PRTR' : 'CLNT'; if (!intro.includes(k)) intro.push(k); }
+      return { pcts, hc: uniq, intro, text: bl.join('\n') };
+    };
+    let F = parseBlock(fixedLines), V = parseBlock(varLines);
+    if (fi < 0 && vi < 0) {
+      // old style: one rate for all income ("Actual income plus 20%")
+      const l = lines.find((x) => /(?:Actual\s+income|income\s+of\s+the\s+Contract|รายได้จริง)[^\n]*?(?:plus|บวก)\s*\d/i.test(x) && /%/.test(x));
+      if (l) { const v = lastPct(l); F = { pcts: [v], hc: [], intro: [], text: l }; V = { pcts: [v], hc: [], intro: [], text: l }; notes.push({ k: 'warn', t: `สัญญาไม่แยก Fixed/Variable — ใช้ ${v}% กับทั้งสองกลุ่ม (จาก: “${l.trim().slice(0, 90)}”)` }); }
+      else notes.push({ k: 'err', t: 'หาตาราง rate (Fixed / Variable income) ไม่เจอ — กรอกในตารางข้อ 2 เอง หรือตรวจว่าเป็นสัญญาที่มีตาราง Annex/Addendum 1' });
+    }
+    // headcount tiers: fill gaps from contiguity / the sibling block
+    const fixTiers = (B, other) => {
+      let t = B.hc.slice();
+      if (t.length < B.pcts.length && other.hc.length === B.pcts.length) t = other.hc.slice();
+      if (t.length && t.length < B.pcts.length) {
+        const filled = [];
+        const first = t[0];
+        if (first.lo > 1 && t.length + 1 <= B.pcts.length) filled.push({ lo: 1, hi: first.lo - 1, inferred: true });
+        for (let i = 0; i < t.length; i++) {
+          filled.push(t[i]);
+          const nx = t[i + 1];
+          if (nx && t[i].hi != null && nx.lo > t[i].hi + 1 && filled.length + (t.length - i - 1) < B.pcts.length) filled.push({ lo: t[i].hi + 1, hi: nx.lo - 1, inferred: true });
+        }
+        const last = filled[filled.length - 1];
+        if (filled.length < B.pcts.length && last.hi != null) filled.push({ lo: last.hi + 1, hi: null, inferred: true });
+        t = filled;
+      }
+      return t;
+    };
+    // OCR dropped a rate in one block: if the other block has one rate per tier and this block's rates
+    // appear in the same order inside it, borrow the other block's rates (flagged for checking)
+    const isSubseq = (a, b) => { let j = 0; for (const x of b) if (x === a[j]) j++; return j === a.length; };
+    const borrow = (A, B, name, other) => {
+      const tierN = Math.max(A.hc.length, B.hc.length);
+      if (A.pcts.length > 1 && A.pcts.length < B.pcts.length && B.pcts.length === tierN && isSubseq(A.pcts, B.pcts)) {
+        notes.push({ k: 'warn', t: `OCR อ่าน rate ${name} ได้ ${A.pcts.length} จาก ${tierN} ระดับ (${A.pcts.join('%, ')}%) — ใส่ตาม ${other} (${B.pcts.join('%, ')}%) ไว้ก่อน ช่องสีเหลือง ตรวจกับหน้าสัญญา` });
+        A.guess = B.pcts.map((v, i) => true); A.pcts = B.pcts.slice();
+      }
+    };
+    borrow(V, F, 'Variable', 'Fixed'); borrow(F, V, 'Fixed', 'Variable');
+    const Ft = fixTiers(F, V), Vt = fixTiers(V, F);
+    const tiers = Ft.length >= Vt.length ? Ft : Vt;
+    const intro = F.intro.length ? F.intro : V.intro;
+    const n = Math.max(F.pcts.length, V.pcts.length, 1);
+    const pick = (P, i) => (P.pcts.length === n ? P.pcts[i] : P.pcts.length === 1 ? P.pcts[0] : P.pcts[i] ?? P.pcts[P.pcts.length - 1] ?? null);
+    const rows = [];
+    const g = (P, i) => !!(P.guess && P.guess[i]);
+    const hcN = (t, i, all) => t.hi == null ? `>=${t.lo}` : (i === 0 && t.lo <= 1 ? `<=${t.hi}` : `${t.lo}-${t.hi}`);
+    const hcH = (t, i) => t.hi == null ? `${t.lo} staffs onwards` : (i === 0 && t.lo <= 1 ? `≤ ${t.hi} staffs` : `${t.lo}-${t.hi} staffs`);
+    const base = { H: '', J: 'N/A', K: 'N/A', L: 'N/A', M: 'N/A', N: 'N/A' };
+    if (n === 1) { res.group = 'No condition'; rows.push({ ...base, H: 'No condition', fixed: pick(F, 0), variable: pick(V, 0) }); }
+    else if (intro.length === 2 && n === 2) {
+      res.group = 'Introduce By';
+      intro.forEach((k, i) => rows.push({ ...base, H: k === 'PRTR' ? 'PRTR - SERVICE FEE' : 'CLIENT - SERVICE FEE', J: k, fixed: pick(F, i), variable: pick(V, i) }));
+    } else if (tiers.length === n) {
+      res.group = 'Headcount';
+      tiers.forEach((t, i) => rows.push({ ...base, H: hcH(t, i), N: hcN(t, i), fixed: pick(F, i), variable: pick(V, i) }));
+      const inf = tiers.filter((t) => t.inferred);
+      if (inf.length) notes.push({ k: 'warn', t: `OCR อ่านช่วง Headcount ไม่ครบ — เติมช่วง ${inf.map((t) => t.hi == null ? '>=' + t.lo : t.lo + '-' + t.hi).join(', ')} จากช่วงที่ต่อกัน ตรวจกับหน้าสัญญา` });
+    } else if (intro.length === 2 && tiers.length && n === tiers.length * 2) {
+      res.group = 'Headcount & Introduce By';
+      intro.forEach((k, j) => tiers.forEach((t, i) => rows.push({ ...base, H: `${k} : ${t.hi == null ? t.lo + ' HCs onward' : t.lo + ' - ' + t.hi + ' HCs'}`, J: k, N: hcN(t, i), fixed: pick(F, j * tiers.length + i), variable: pick(V, j * tiers.length + i) })));
+    } else {
+      res.group = '';
+      for (let i = 0; i < n; i++) rows.push({ ...base, fixed: pick(F, i), variable: pick(V, i) });
+      notes.push({ k: 'err', t: `พบ rate ${n} ระดับ แต่ระบุเงื่อนไขไม่ได้ (เช่น Base Salary / Contract Staff / Position) — เลือก Condition group และกรอก H, J–N ในตารางข้อ 2 เอง` });
+    }
+    if (F.pcts.length > 1 && V.pcts.length > 1 && F.pcts.length !== V.pcts.length) notes.push({ k: 'warn', t: `จำนวน rate Fixed (${F.pcts.length}) กับ Variable (${V.pcts.length}) ไม่เท่ากัน — ตรวจแถวในข้อ 2` });
+    rows.forEach((r, i) => { r.fixedGuess = g(F, i); r.variableGuess = g(V, i); });
+    res.rows = rows;
+    res.fixedText = F.text; res.varText = V.text;
+
+    // ---- other lines in the rate section
+    const findLine = (re, ex) => { for (let i = 0; i < sec.length; i++) if (re.test(sec[i]) && !(ex && ex.test(sec[i]))) return i; return -1; };
+    const valueNear = (i) => {
+      if (i < 0) return { pct: null, payer: null };
+      let pct = lastPct(sec[i]); let payer = payerOf(sec[i].replace(/^[^\s]*\s/, ' ').slice(Math.min(25, sec[i].length / 3)));
+      if (pct === null && sec[i + 1] && !/\(If Any\)|Fund|Insurance|Check|Uniform|Expense/i.test(sec[i + 1])) { pct = lastPct(sec[i + 1]); payer = payer || payerOf(sec[i + 1]); }
+      return { pct, payer, line: sec[i].trim() };
+    };
+    const reimA = valueNear(findLine(/Expense\s+requested|ค่าใช้จ่าย(?:ที่)?(?:พนักงาน)?\S{0,10}(?:ร้องขอ|เบิก)/i));
+    const reimB = valueNear(findLine(/3\S{0,3}\s*Party|บุคคลที่\s*3/i));
+    res.reim = reimA.pct ?? reimB.pct;
+    if (reimA.pct != null && reimB.pct != null && reimA.pct !== reimB.pct) notes.push({ k: 'warn', t: `ค่าใช้จ่ายที่พนักงานเบิก ${reimA.pct}% ≠ ค่าใช้จ่ายบุคคลที่ 3 ${reimB.pct}% — ใช้ ${reimA.pct}% กับ reim` });
+    const ex = /such as|amendment|เช่น|ตามกฎหมาย/i;
+    const items = {
+      pvd: valueNear(findLine(/Provident\s*Fund|กองทุนสำรองเลี้ยงชีพ/i, ex)),
+      health: valueNear(findLine(/Health\s*Insurance|ประกันสุขภาพ/i, ex)),
+      accident: valueNear(findLine(/Accident\s*Insurance|ประกันอุบัติเหตุ/i, ex)),
+      life: valueNear(findLine(/Life\s*Insurance|ประกันชีวิต/i, ex)),
+      annual: valueNear(findLine(/Annual\s*Health\s*Check|ตรวจสุขภาพประจำปี/i)),
+      pre: valueNear(findLine(/Pre-?\s*Employment|ตรวจสุขภาพก่อน/i)),
+      uniform: valueNear(findLine(/Uniform|เครื่องแบบ|ยูนิฟอร์ม/i)),
+      criminal: valueNear(findLine(/Criminal|ประวัติอาชญากรรม/i)),
+      fidelity: valueNear(findLine(/Fidelity/i)),
+      liability: valueNear(findLine(/Public\s*Liability/i)),
+    };
+    res.items = items;
+    const clientPct = (it) => (it && it.pct != null && it.payer !== 'PRTR' ? it.pct : null);
+    const counts = {}; for (const it of Object.values(items)) { const v = clientPct(it); if (v != null && v > 0) counts[v] = (counts[v] || 0) + 1; }
+    const mode = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+    res.benefitDefault = mode ? +mode[0] : 5; res.benefitGuess = !mode;
+    if (!mode) notes.push({ k: 'warn', t: 'สัญญาไม่ระบุ % ของรายการ benefit (ประกัน / ตรวจสุขภาพ / uniform ฯลฯ) — ใช้ค่าเริ่มต้น 5% ตรวจกับหน้าสัญญา' });
+    const ins = ['health', 'accident', 'life'].map((k) => ({ k, v: clientPct(items[k]) })).filter((x) => x.v != null && x.v > 0);
+    const insVals = [...new Set(ins.map((x) => x.v))];
+    res.insGroup = insVals.length ? Math.max(...insVals) : res.benefitDefault;
+    if (insVals.length > 1) notes.push({ k: 'warn', t: `ประกันชีวิต/อุบัติเหตุ/สุขภาพ ในสัญญามี % ต่างกัน (${ins.map((x) => x.k + ' ' + x.v + '%').join(', ')}) — กลุ่ม Insurance Employer ต้องเป็นค่าเดียว ใช้ ${res.insGroup}%` });
+    const prtrIns = ['health', 'accident', 'life'].filter((k) => items[k].payer === 'PRTR');
+    if (prtrIns.length) notes.push({ k: 'info', t: `${prtrIns.join(', ')} insurance ในสัญญาเป็นของ PRTR — กลุ่ม Insurance Employer ทั้ง 20 code ยังใช้ค่าเดียว ${res.insGroup}% (ห้ามแยก)` });
+    res.pvd = clientPct(items.pvd) ?? res.benefitDefault;
+    res.premLife = clientPct(items.life) ?? res.insGroup;
+    res.healthCheck = clientPct(items.annual) ?? clientPct(items.pre) ?? res.benefitDefault;
+    res.uniform = clientPct(items.uniform) ?? res.benefitDefault;
+    // ---- severance (compensation actual + X%)
+    const sv = all.match(/Actual\s+compensation\s*(?:plus|\+)\s*(\d{1,2}(?:\.\d+)?)\s*%/i) || all.match(/ค่าชดเชย[\s\S]{0,120}?(?:บวก|เพิ่ม)\s*(\d{1,2}(?:\.\d+)?)\s*%/);
+    if (sv) res.severance = +sv[1];
+    else if (/Actual\s+compensation|ค่าชดเชยตามจริง/i.test(all)) { res.severance = 0; notes.push({ k: 'info', t: 'ค่าชดเชยคิดตามจริงไม่บวก % → severance = 0' }); }
+    else { res.severance = 3; res.severanceGuess = true; notes.push({ k: 'warn', t: 'หาบรรทัด Compensation (actual + X%) ไม่เจอ — ใส่ 3% ไว้ก่อน ตรวจกับสัญญา' }); }
+    // ---- minimum fee
+    const mfLine = lines.find((l) => /Minimum\s*fee|ค่าบริการขั้นต่ำ|ขั้นต่ำ/i.test(l));
+    const mf = mfLine && mfLine.match(/(\d{1,3}(?:,\d{3})+|\d{3,6})\s*(?:THB|Baht|บาท)/i);
+    if (mf) res.minFee = +mf[1].replace(/,/g, '');
+    else { res.minFee = 'No'; res.minFeeGuess = true; notes.push({ k: 'warn', t: 'สัญญาไม่ระบุ Minimum fee — ใส่ “No” (ยังไม่ยืนยันว่าควรเป็น No หรือ 0)' }); }
+    if (res.reim == null) { res.reim = 10; res.reimGuess = true; notes.push({ k: 'warn', t: 'หาบรรทัด Expense (reimbursement) ไม่เจอ — ใส่ 10% ไว้ก่อน ตรวจกับสัญญา' }); }
+    return res;
+  }
+
+  /* ============================ Fee row builder ============================ */
+  function pctVal(s) {
+    s = String(s ?? '').trim();
+    if (!s) return null;
+    if (/^prtr$/i.test(s)) return 'PRTR';
+    const v = parseFloat(s.replace('%', '').replace(',', '.'));
+    if (!isFinite(v)) return undefined;
+    return Math.round(v * 1e6) / 1e8; // 11 → 0.11
+  }
+  // category for each fee column; unknown new codes are inferred from a complete reference row
+  function classify(header, refRow) {
+    const out = []; const unknown = [];
+    for (const h of header) {
+      const code = h.code; let cat;
+      if (h.gl.replace(/^[A-Z]+/, '').startsWith('218')) cat = 'prtr';
+      else if (BLANK.has(code)) cat = 'blank';
+      else if (code === 'INCOME') cat = 'income';
+      else if (CODE_CAT.has(code)) cat = CODE_CAT.get(code);
+      else if (KNOWN.has(code)) cat = 'prtr';
+      else {
+        cat = 'prtr';
+        if (refRow) {
+          const v = refRow.vals.get(h.col); const r = refRow.ref;
+          if (v == null || v === '') cat = 'blank';
+          else if (typeof v === 'number') cat = v === r.fixed ? 'fixed' : v === r.variable ? 'variable' : v === r.reim ? 'reim' : v === r.sev ? 'severance' : v === r.ben ? 'ben:other' : 'prtr';
+        }
+        unknown.push({ code, cat, col: h.col });
+      }
+      out.push(cat);
+    }
+    return { cats: out, unknown };
+  }
+  function valueFor(cat, row, o) {
+    switch (cat) {
+      case 'fixed': case 'income': return row.fixed;
+      case 'variable': return row.variable;
+      case 'reim': return o.reim;
+      case 'severance': return o.severance;
+      case 'sso': return 0;
+      case 'ben:insGroup': return o.insGroup;
+      case 'ben:pvd': return o.pvd;
+      case 'ben:premLife': return o.premLife;
+      case 'ben:healthCheck': return o.healthCheck;
+      case 'ben:uniform': return o.uniform;
+      case 'ben:other': return o.benefit;
+      case 'blank': return null;
+      default: return 'PRTR';
+    }
+  }
+
+  /* ============================ XLSX writer ============================ */
+  const dateSerial = (isoStr) => { const [y, m, d] = isoStr.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000); };
+  async function buildFile(T, rows, meta) {
+    const { wbk, sheet, xml, lastCol } = T;
+    const files = new Map(wbk.files);
+    const NEW = '2. Fee table - Ipop (update)';
+    // ---- sheet xml
+    const colStyle = new Map();
+    const colsXml = (xml.match(/<cols>[\s\S]*?<\/cols>/) || [''])[0];
+    colsXml.replace(/<col\b([^>]*)\/>/g, (m, a) => { const s = attr(a, 'style'); if (s != null) for (let c = +attr(a, 'min'); c <= Math.min(+attr(a, 'max'), lastCol); c++) colStyle.set(c, s); return m; });
+    const tplRow = T.rows.get(5) || new Map();
+    const styleOf = (c) => (tplRow.get(c) && tplRow.get(c).s) || colStyle.get(c) || null;
+    const head = []; const rre = /<row\b[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g; const body = xml.slice(xml.indexOf('<sheetData'), xml.indexOf('</sheetData>')); let m;
+    while ((m = rre.exec(body))) { const r = +attr(m[0].match(/<row\b[^>]*>/)[0], 'r'); if (r <= 4) head.push(m[0]); }
+    const cell = (c, r, v) => {
+      const s = styleOf(c); const sa = s != null ? ` s="${s}"` : ''; const ref = colLet(c) + r;
+      if (v === null || v === undefined || v === '') return s != null ? `<c r="${ref}"${sa}/>` : '';
+      if (typeof v === 'number') return `<c r="${ref}"${sa}><v>${v}</v></c>`;
+      return `<c r="${ref}"${sa} t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
+    };
+    const dataRows = rows.map((vals, i) => { const r = 5 + i; let x = `<row r="${r}">`; for (let c = 1; c <= lastCol; c++) x += cell(c, r, vals[c]); return x + '</row>'; });
+    const lastRow = 4 + rows.length; const L = colLet(lastCol);
+    let out = xml.slice(0, xml.indexOf('<sheetData'));
+    out = out.replace(/<dimension\b[^>]*\/>/, `<dimension ref="A1:${L}${lastRow}"/>`)
+      .replace(/<sheetView\b([^>]*?)(?:\/>|>[\s\S]*?<\/sheetView>)/, (mm, a) => `<sheetView${a.replace(/\s*\/$/, '')}><pane xSplit="18" ySplit="4" topLeftCell="S5" activePane="bottomRight" state="frozen"/><selection pane="topRight" activeCell="S1" sqref="S1"/><selection pane="bottomLeft" activeCell="A5" sqref="A5"/><selection pane="bottomRight" activeCell="S5" sqref="S5"/></sheetView>`)
+      .replace(/<sheetPr\b[^>]*\/>|<sheetPr\b[^>]*>[\s\S]*?<\/sheetPr>/, (mm) => mm.replace(/<outlinePr[^>]*\/>/, ''));
+    out = out.replace(/\btabSelected="\d"/g, '').replace(/<sheetView\b/, '<sheetView tabSelected="1"');
+    out += '<sheetData>' + head.join('') + dataRows.join('') + '</sheetData>';
+    let tail = xml.slice(xml.indexOf('</sheetData>') + '</sheetData>'.length);
+    // drop everything tied to old data rows / other parts; keep print & page setup
+    tail = tail.replace(/<sheetProtection\b[^>]*\/>/, '')
+      .replace(/<autoFilter\b[^>]*?(?:\/>|>[\s\S]*?<\/autoFilter>)/, '')
+      .replace(/<sortState\b[\s\S]*?<\/sortState>/g, '')
+      .replace(/<mergeCells\b[^>]*>([\s\S]*?)<\/mergeCells>/, (mm, inner) => { const keep = (inner.match(/<mergeCell\b[^>]*\/>/g) || []).filter((x) => { const ref = attr(x, 'ref'); return ref && Math.max(...ref.split(':').map((p) => +p.replace(/[A-Z]/g, ''))) <= 4; }); return keep.length ? `<mergeCells count="${keep.length}">${keep.join('')}</mergeCells>` : ''; })
+      .replace(/<conditionalFormatting\b[\s\S]*?<\/conditionalFormatting>/g, '')
+      .replace(/<dataValidations\b[\s\S]*?<\/dataValidations>/g, '')
+      .replace(/<hyperlinks\b[\s\S]*?<\/hyperlinks>/g, '')
+      .replace(/<(drawing|legacyDrawing|legacyDrawingHF|picture|tableParts)\b[^>]*?(?:\/>|>[\s\S]*?<\/\1>)/g, '')
+      .replace(/<(oleObjects|controls|extLst)\b[\s\S]*?<\/\1>/g, '')
+      .replace(/\s+r:id="[^"]*"/g, '');
+    const af = `<autoFilter ref="A4:${L}${lastRow}"/>`;
+    // autoFilter must come right after sheetData/sheetCalcPr/sheetProtection/protectedRanges/scenarios
+    const lead = tail.match(/^(?:\s*<(?:sheetCalcPr|protectedRanges|scenarios)\b[\s\S]*?(?:\/>|<\/(?:protectedRanges|scenarios)>))*/)[0];
+    tail = lead + af + tail.slice(lead.length);
+    files.set(sheet.path, enc.encode(out + tail));
+    files.delete(relsOf(sheet.path));
+    // ---- workbook.xml: single sheet, no defined names except the filter
+    let wb = wbk.wb
+      .replace(/<sheets>[\s\S]*?<\/sheets>/, `<sheets>${sheet.raw.replace(/\bname="[^"]*"/, `name="${esc(NEW)}"`).replace(/\s+state="[^"]*"/, '')}</sheets>`)
+      .replace(/<definedNames>[\s\S]*?<\/definedNames>|<definedNames\/>/, '')
+      .replace(/<externalReferences>[\s\S]*?<\/externalReferences>/, '')
+      .replace(/<pivotCaches>[\s\S]*?<\/pivotCaches>/, '')
+      .replace(/<extLst>[\s\S]*?<\/extLst>/, '')
+      .replace(/\s(activeTab|firstSheet)="\d+"/g, '');
+    const dn = `<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${esc(NEW.replace(/'/g, "''"))}'!$A$4:$${L}$${lastRow}</definedName></definedNames>`;
+    wb = wb.replace('</sheets>', '</sheets>' + dn);
+    files.set('xl/workbook.xml', enc.encode(wb));
+    // workbook rels: keep styles/theme/sharedStrings + this sheet
+    const keepType = /\/(styles|theme|sharedStrings)$/;
+    const wrels = wbk.rels.filter((r) => r.id === sheet.rid || keepType.test(r.type));
+    files.set('xl/_rels/workbook.xml.rels', enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${wrels.map((r) => r.raw).join('')}</Relationships>`));
+    // ---- keep only reachable parts
+    const reach = new Set(); const stack = ['_rels/.rels'];
+    const rootRels = parseRels(dec.decode(files.get('_rels/.rels')));
+    const visit = (part) => { if (reach.has(part) || !files.has(part)) return; reach.add(part); const rp = relsOf(part); if (files.has(rp)) { reach.add(rp); for (const r of parseRels(dec.decode(files.get(rp)))) if (!r.ext) visit(resolvePath(part, r.target)); } };
+    reach.add('_rels/.rels');
+    for (const r of rootRels) if (!r.ext) visit(resolvePath('', r.target));
+    for (const k of [...files.keys()]) if (k !== '[Content_Types].xml' && !reach.has(k)) files.delete(k);
+    // app.xml lists the old sheet names → minimal version
+    if (files.has('docProps/app.xml')) files.set('docProps/app.xml', enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>Microsoft Excel</Application></Properties>'));
+    let ct = dec.decode(files.get('[Content_Types].xml'));
+    ct = ct.replace(/<Override\b[^>]*\/>/g, (x) => { const p = (attr(x, 'PartName') || '').replace(/^\//, ''); return files.has(p) ? x : ''; });
+    files.set('[Content_Types].xml', enc.encode(ct));
+    return writeZip(files);
+  }
+
+  /* ============================ Template reading ============================ */
+  function loadTemplate(wbk) {
+    const cands = wbk.sheets.filter((s) => /^2\.\s*Fee table\s*-\s*Ipop/i.test(s.name) && !/old|เก่า|no\s*use|phase|\(update\)/i.test(s.name));
+    const sheet = cands[cands.length - 1] || wbk.sheets.find((s) => /Fee table/i.test(s.name));
+    if (!sheet) throw new Error('ไม่พบ sheet “2. Fee table - Ipop …” ในไฟล์นี้');
+    const xml = wbk.txt(sheet.path);
+    const rows = parseSheet(xml, wbk.sst);
+    const r4 = rows.get(4) || new Map(), r3 = rows.get(3) || new Map(), r2 = rows.get(2) || new Map();
+    if (String(cellV(rows, 4, 4) || '').trim() !== 'Agreement No.' && !/Agreement/i.test(String(cellV(rows, 4, 4) || ''))) throw new Error(`sheet “${sheet.name}” แถว 4 ไม่ใช่ header ของ Fee table (D4 ต้องเป็น Agreement No.)`);
+    let lastCol = 18; for (const c of r4.keys()) if (r4.get(c).v != null && String(r4.get(c).v).trim() !== '') lastCol = Math.max(lastCol, c);
+    const header = [];
+    for (let c = 19; c <= lastCol; c++) header.push({ col: c, code: String(cellV(rows, 4, c) ?? '').trim(), gl: String(cellV(rows, 3, c) ?? '').trim(), grp: String(cellV(rows, 2, c) ?? '').trim() });
+    // existing data rows
+    const data = [];
+    for (const [r, cells] of rows) {
+      if (r < 5) continue;
+      const D = cells.get(4) && cells.get(4).v; const C = cells.get(3) && cells.get(3).v;
+      if (D == null && C == null) continue;
+      data.push({ r, A: cells.get(1) && cells.get(1).v, C: C == null ? '' : String(C).trim(), D: D == null ? '' : String(D).trim(), G: cells.get(7) && cells.get(7).v, vals: new Map([...cells].map(([c, x]) => [c, x.v])) });
+    }
+    // reference row = latest complete row (numeric SALARYTHA & OT1.5) for classifying new codes
+    const colOf = (code) => (header.find((h) => h.code === code) || {}).col;
+    const cS = colOf('SALARYTHA'), cO = colOf('OT1.5'), cR = colOf('REIM TX OS'), cT = colOf('TER ER SP'), cB = colOf('T208');
+    let ref = null;
+    for (const d of data) {
+      const f = d.vals.get(cS), v = d.vals.get(cO);
+      if (typeof f !== 'number' || typeof v !== 'number') continue;
+      if (!ref || (typeof d.A === 'number' && (typeof ref.A !== 'number' || d.A >= ref.A))) ref = { ...d, ref: { fixed: f, variable: v, reim: d.vals.get(cR), sev: d.vals.get(cT), ben: d.vals.get(cB) } };
+    }
+    return { wbk, sheet, xml, rows, header, lastCol, data, refRow: ref, sheetNames: wbk.sheets.map((s) => s.name) };
+  }
+
+  /* ============================ UI ============================ */
+  const $ = (id) => document.getElementById(id);
+  const S = { T: null, pdf: null, parsed: null, xlsxName: '', pdfName: '', classify: null };
+  function setStatus(msg, pct, isErr) {
+    const b = $('statusBox'); b.classList.add('visible'); b.classList.toggle('error', !!isErr);
+    $('statusText').textContent = msg; $('progressFill').style.width = (pct ?? 0) + '%';
+  }
+  function hideStatus() { $('statusBox').classList.remove('visible'); }
+  function bindUpload(boxId, inputId, handler) {
+    const box = $(boxId), input = $(inputId);
+    input.addEventListener('change', () => input.files[0] && handler(input.files[0]));
+    box.addEventListener('dragover', (e) => { e.preventDefault(); box.classList.add('drag-over'); });
+    box.addEventListener('dragleave', () => box.classList.remove('drag-over'));
+    box.addEventListener('drop', (e) => { e.preventDefault(); box.classList.remove('drag-over'); const f = e.dataTransfer.files[0]; if (f) handler(f); });
+  }
+  bindUpload('xlsxBox', 'xlsxInput', async (f) => {
+    try {
+      setStatus('กำลังอ่านไฟล์ Fee table…', 20);
+      const wbk = openWorkbook(await readZip(await f.arrayBuffer()));
+      S.T = loadTemplate(wbk); S.xlsxName = f.name;
+      $('xlsxBox').classList.add('done');
+      $('xlsxHint').innerHTML = `✓ ${esc(f.name)}<br>sheet: ${esc(S.T.sheet.name)} · ${S.T.header.length} pay code · ${S.T.data.length} แถวเดิม`;
+      hideStatus(); maybeShow();
+    } catch (e) { console.error(e); S.T = null; $('xlsxBox').classList.remove('done'); setStatus('❌ ' + e.message, 100, true); }
   });
-});
+  bindUpload('pdfBox', 'pdfInput', async (f) => {
+    try {
+      S.pdf = null; S.pdfName = f.name;
+      $('pdfBox').classList.remove('done'); $('pdfHint').textContent = f.name;
+      setStatus('กำลังเปิด PDF…', 3);
+      const r = await readPdf(await f.arrayBuffer(), (p, n, ocr) => setStatus(`${ocr ? 'OCR' : 'อ่าน'} หน้า ${p}/${n}${ocr ? ' (PDF สแกน อาจใช้เวลาสักครู่)' : ''}`, Math.round(p / n * 95)));
+      S.pdf = r;
+      $('pdfBox').classList.add('done');
+      $('pdfHint').innerHTML = `✓ ${esc(f.name)}<br>${r.numPages} หน้า${r.ocrCount ? ` · OCR ${r.ocrCount} หน้า (${r.lang})` : ''}`;
+      hideStatus(); maybeShow();
+    } catch (e) { console.error(e); setStatus('❌ อ่าน PDF ไม่สำเร็จ: ' + e.message, 100, true); }
+  });
+
+  function maybeShow() {
+    if (!S.T || !S.pdf) return;
+    S.parsed = parseContract(S.pdf.pages, S.pdfName);
+    render();
+  }
+
+  const fmtPct = (v) => v == null ? '' : v === 'PRTR' ? 'PRTR' : String(+(+v).toFixed(4));
+  function render() {
+    const P = S.parsed, T = S.T;
+    $('resultCard').classList.add('visible'); $('emptyHint').style.display = 'none'; $('genResult').innerHTML = '';
+    // project fields
+    const base = P.agreement.replace(/-R\d+$/, '');
+    const same = T.data.filter((d) => d.D && d.D.replace(/\s*\(.*$/, '').replace(/-R\d+$/, '') === base);
+    const exact = T.data.filter((d) => d.D.replace(/\s*\(.*$/, '') === P.agreement);
+    const codes = [...new Set(T.data.map((d) => d.C).filter(Boolean))].sort();
+    $('projectList').innerHTML = codes.map((c) => `<option value="${esc(c)}">`).join('');
+    $('groupList').innerHTML = CONDITION_GROUPS.map((c) => `<option value="${esc(c)}">`).join('');
+    const sugg = [...new Set(same.map((d) => d.C))];
+    $('fProject').value = sugg.length === 1 ? sugg[0] : '';
+    $('projectHint').textContent = sugg.length ? `พบสัญญาเดียวกันใน master: ${sugg.join(', ')} (${same.map((d) => d.D).filter((v, i, a) => a.indexOf(v) === i).join(', ')})` : 'ลูกค้าใหม่: ใส่ชื่อ Project Code ตาม SAP (ห้ามเดา)';
+    $('fAgreement').value = P.agreement;
+    $('agreementHint').textContent = exact.length ? `⚠️ เลขสัญญานี้มีอยู่แล้วใน master ${exact.length} แถว (แถว ${exact.map((d) => d.r).join(', ')})` : (P.agreementText ? 'ตรงกับเลขที่พิมพ์ในสัญญา' : '');
+    $('fUpdate').value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    $('fUpdateBy').value = localStorage.getItem('feeTable.updateBy') || '';
+    $('fStart').value = P.start || ''; $('fEnd').value = P.end || ''; $('fOpenEnd').checked = P.openEnd; $('fEnd').disabled = P.openEnd;
+    $('fMinFee').value = P.minFee; $('fMinFee').classList.toggle('guess', !!P.minFeeGuess);
+    $('fGroup').value = P.group; $('fGroup').classList.toggle('guess', !P.group);
+    ['fStart', 'fEnd'].forEach((id) => $(id).classList.toggle('guess', !P.start));
+    // chips
+    const chip = (cls, html) => `<span class="chip ${cls}">${html}</span>`;
+    $('chips').innerHTML = [
+      chip('', `ลูกค้า: <strong>${esc(P.customer || '-')}</strong>`),
+      chip('', `สัญญา: <strong>${esc(P.agreement || '-')}</strong>${P.revision != null ? ` (R${P.revision})` : ''}`),
+      chip(P.signed ? 'ok' : 'warn', P.signed ? '✓ ฉบับเซ็นแล้ว' : 'ตรวจไม่ได้ว่าเซ็นแล้ว — ตรวจเอง'),
+      S.pdf.ocrCount ? chip('warn', `OCR ${S.pdf.ocrCount}/${S.pdf.numPages} หน้า — เทียบตัวเลขกับหน้าสัญญา`) : chip('ok', 'PDF มีข้อความ ไม่ต้อง OCR'),
+      chip('', `แม่แบบ: <strong>${esc(T.sheet.name)}</strong>`),
+    ].join('');
+    // condition rows
+    $('condBody').innerHTML = '';
+    P.rows.forEach((r) => addCondRow(r));
+    // other rates
+    const rates = [
+      ['reim', 'Reimbursement / Expense', P.reim, P.reimGuess, CATS.reim],
+      ['severance', 'Severance (compensation actual + X%)', P.severance, P.severanceGuess, CATS.severance],
+      ['insGroup', 'Insurance Employer group (20 code — ค่าเดียว)', P.insGroup, P.benefitGuess, BEN.insGroup],
+      ['pvd', 'Provident fund employer (T208)', P.pvd, P.benefitGuess, BEN.pvd],
+      ['premLife', 'Premium life', P.premLife, P.benefitGuess, BEN.premLife],
+      ['healthCheck', 'Health check', P.healthCheck, P.benefitGuess, BEN.healthCheck],
+      ['uniform', 'Uniform', P.uniform, P.benefitGuess, BEN.uniform],
+      ['benefit', 'Benefit อื่น (code ใหม่ที่จัดเป็น benefit)', P.benefitDefault, P.benefitGuess, []],
+    ];
+    $('rateGrid').innerHTML = rates.map(([k, label, v, g, codesL]) => `<div class="field"><label>${esc(label)}</label><input type="text" id="r_${k}" value="${esc(fmtPct(v))}" class="${g ? 'guess' : ''}"> %<div class="codes">${esc(codesL.join(', '))}</div></div>`).join('')
+      + `<div class="field"><label>SSO employer</label><input type="text" value="0" disabled> %<div class="codes">T2A3, TZ74, PRTR_T2A3C, PRTR_TZ74C — ใส่ 0 เสมอ</div></div>`;
+    // classification + notes
+    S.classify = classify(T.header, T.refRow);
+    renderNotes();
+    // evidence: rate pages
+    const ratePages = S.pdf.pages.filter((p) => /%/.test(p.text) && /(Fixed|Variable)\s*income|Monthly\s*(Management\s*)?Fee|Minimum\s*fee|Compensation|รายได้|ค่าบริการ/i.test(p.text));
+    $('pageImgs').innerHTML = ratePages.map((p) => `<figure><figcaption>หน้า ${p.p}${p.ocr ? ' (OCR)' : ''}</figcaption><img src="${p.preview}" alt="หน้า ${p.p}"><pre class="ocr">${esc(p.text)}</pre></figure>`).join('') || '<p class="hint">ไม่พบหน้าที่มีตาราง rate</p>';
+    $('evidence').open = false;
+  }
+  function renderNotes() {
+    const P = S.parsed, T = S.T; const list = P.notes.slice();
+    list.push({ k: 'info', t: `ลูกค้า ${P.customer || '-'} · ${P.signed ? 'ฉบับเซ็นแล้ว' : 'ยังยืนยันไม่ได้ว่าเป็นฉบับเซ็น'} · revision R${P.revision ?? '?'}` });
+    list.push({ k: 'info', t: 'SSO employer (T2A3, TZ74, PRTR_T2A3C, PRTR_TZ74C) = 0 เสมอ · SSO EARN, PRTR_TT12, PRTR_TT13, SICK NFEE, HLD NFEE = ว่าง · GL ขึ้นต้น 218 = PRTR · INCOME = rate fixed ของแถว' });
+    for (const u of S.classify.unknown) list.push({ k: 'warn', t: `pay code ใหม่ “${u.code}” (คอลัมน์ ${colLet(u.col)}) ไม่อยู่ในรายการเดิม — จัดเป็น ${CAT_LABEL[u.cat] || u.cat}${T.refRow ? ` ตามแถวอ้างอิง ${T.refRow.C} (แถว ${T.refRow.r})` : ''} ตรวจด้วย` });
+    const rows = readCondRows();
+    if (rows.some((r) => r.fixed !== r.variable)) list.push({ k: 'info', t: 'code ที่มี * (FX SHFT, RPLACEMNT, RPL L RFN, ANNL RFN, TANNL RFN, TANNL R NS, ANNL R NS, DILI SSO) ใส่เป็น fixed — แถวนี้ fixed ≠ variable ยืนยันว่าใช้ fixed' });
+    $('notes').innerHTML = list.map((n) => `<li class="${n.k === 'err' ? 'err' : n.k === 'warn' ? 'warn' : ''}">${esc(n.t)}</li>`).join('');
+  }
+  function addCondRow(r) {
+    r = r || { H: '', J: 'N/A', K: 'N/A', L: 'N/A', M: 'N/A', N: 'N/A', fixed: null, variable: null };
+    const tr = document.createElement('tr');
+    const inp = (k, v, cls, gs) => `<td class="${cls || ''}"><input type="text" data-k="${k}" value="${esc(v ?? '')}"${(v == null || v === '' || gs) && cls ? ' class="guess"' : ''}></td>`;
+    tr.innerHTML = `<td class="num"></td>${inp('H', r.H)}${inp('J', r.J)}${inp('K', r.K)}${inp('L', r.L)}${inp('M', r.M)}${inp('N', r.N)}${inp('fixed', fmtPct(r.fixed), 'pct', r.fixedGuess)}${inp('variable', fmtPct(r.variable), 'pct', r.variableGuess)}<td><button class="btn-x" title="ลบแถว">✕</button></td>`;
+    tr.querySelector('.btn-x').onclick = () => { tr.remove(); renumber(); };
+    tr.querySelectorAll('input').forEach((i) => i.addEventListener('input', () => i.classList.remove('guess')));
+    $('condBody').appendChild(tr); renumber();
+  }
+  function renumber() { [...$('condBody').rows].forEach((tr, i) => { tr.cells[0].textContent = i + 1; }); }
+  function readCondRows() {
+    return [...$('condBody').rows].map((tr) => { const o = {}; tr.querySelectorAll('input').forEach((i) => { o[i.dataset.k] = i.value.trim(); }); o.fixed = pctVal(o.fixed); o.variable = pctVal(o.variable); return o; });
+  }
+  $('addRowBtn').onclick = () => addCondRow();
+  $('fOpenEnd').onchange = () => { $('fEnd').disabled = $('fOpenEnd').checked; };
+  document.addEventListener('input', (e) => { if (e.target.matches('input')) e.target.classList.remove('guess'); });
+
+  $('generateBtn').onclick = async () => {
+    const out = $('genResult'); out.innerHTML = '';
+    try {
+      const T = S.T; const errs = [];
+      const project = $('fProject').value.trim(), agreement = $('fAgreement').value.trim();
+      if (!project) errs.push('ใส่ Project Code SAP');
+      if (!agreement) errs.push('ใส่ Agreement No.');
+      const upd = $('fUpdate').value; if (!upd) errs.push('ใส่ Update date');
+      const rows = readCondRows();
+      if (!rows.length) errs.push('ต้องมีอย่างน้อย 1 แถว');
+      rows.forEach((r, i) => { if (typeof r.fixed !== 'number' && r.fixed !== 'PRTR') errs.push(`แถว ${i + 1}: Fixed % ไม่ถูกต้อง`); if (typeof r.variable !== 'number' && r.variable !== 'PRTR') errs.push(`แถว ${i + 1}: Variable % ไม่ถูกต้อง`); if (!r.H) errs.push(`แถว ${i + 1}: ใส่ H Condition details`); });
+      const o = {};
+      for (const k of ['reim', 'severance', 'insGroup', 'pvd', 'premLife', 'healthCheck', 'uniform', 'benefit']) { o[k] = pctVal($('r_' + k).value); if (o[k] === undefined || o[k] === null) errs.push(`Rate “${k}” ไม่ถูกต้อง`); }
+      if (errs.length) { out.innerHTML = `<div class="box-warn">${errs.map(esc).join('<br>')}</div>`; return; }
+      localStorage.setItem('feeTable.updateBy', $('fUpdateBy').value.trim());
+      const minRaw = $('fMinFee').value.trim(); const minFee = /^[\d,.]+$/.test(minRaw) ? +minRaw.replace(/,/g, '') : minRaw;
+      const group = $('fGroup').value.trim();
+      const start = $('fStart').value, end = $('fEnd').value;
+      const { cats } = S.classify;
+      const built = rows.map((r) => {
+        const v = []; v[1] = dateSerial(upd); v[2] = $('fUpdateBy').value.trim(); v[3] = project; v[4] = agreement;
+        v[5] = start ? dateSerial(start) : null; v[6] = $('fOpenEnd').checked ? 'Open End' : end ? dateSerial(end) : null;
+        v[7] = group; v[8] = r.H; v[9] = minFee; v[10] = r.J || 'N/A'; v[11] = r.K || 'N/A'; v[12] = r.L || 'N/A'; v[13] = r.M || 'N/A'; v[14] = r.N || 'N/A';
+        v[15] = 'N/A'; v[16] = 'N/A'; v[17] = 'N/A'; v[18] = 'N/A';
+        T.header.forEach((h, i) => { v[h.col] = valueFor(cats[i], r, o); });
+        return v;
+      });
+      $('generateBtn').disabled = true; $('generateBtn').textContent = 'กำลังสร้างไฟล์…';
+      const blob = await buildFile(T, built, {});
+      const [y, mo, d] = upd.split('-');
+      const fname = `${project.replace(/[\\/:*?"<>|]/g, '-')} - Fee tabel ${agreement.replace(/[\\/:*?"<>|]/g, '-')} ${d}.${mo}.${y.slice(2)}.xlsx`;
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+      // verification summary
+      const colByCode = new Map(T.header.map((h) => [h.code, h.col]));
+      const spot = ['SALARYTHA', 'OT1.5', 'REIM TX OS', 'T208', 'LIFE CL', 'HEAL CH UP', 'TER ER SP', 'T2A3', 'INCOME', 'SSO EARN', 'PRTR_TT12', 'PRTR_TT13'].filter((c) => colByCode.has(c));
+      const show = (v) => v == null ? '<i>ว่าง</i>' : typeof v === 'number' ? (Math.round(v * 10000) / 100) + '%' : esc(v);
+      const catCount = {}; cats.forEach((c) => { const k = c.startsWith('ben:') ? 'benefit' : c; catCount[k] = (catCount[k] || 0) + 1; });
+      out.innerHTML = `<div class="box-ok">✓ สร้างไฟล์ <b>${esc(fname)}</b> แล้ว — ${built.length} แถว · sheet “2. Fee table - Ipop (update)”<br>จำนวน code ต่อกลุ่ม: ${Object.entries(catCount).map(([k, n]) => `${CAT_LABEL[k] || k} ${n}`).join(' · ')}</div>
+        <h3>ตรวจค่าก่อนส่ง</h3><div class="tbl-wrap"><table><thead><tr><th>แถว</th><th>H</th>${spot.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${built.map((v, i) => `<tr><td class="num">${5 + i}</td><td>${esc(v[8])}</td>${spot.map((c) => `<td class="num">${show(v[colByCode.get(c)])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    } catch (e) { console.error(e); out.innerHTML = `<div class="box-warn">❌ สร้างไฟล์ไม่สำเร็จ: ${esc(e.message)}</div>`; }
+    finally { $('generateBtn').disabled = false; $('generateBtn').textContent = '⬇️ สร้างไฟล์ Fee table ของลูกค้า'; }
+  };
+
+  window.__feeTable = { parseContract, loadTemplate, openWorkbook, readZip, classify, valueFor, buildFile, S };
+})();
 </script>
 </body>
 </html>
