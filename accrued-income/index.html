@@ -469,7 +469,6 @@ async function buildOutputXlsx(templateBuf, selectedRows) {
     cells.push('<c r="C' + ri + '"' + st('C') + ' t="inlineStr"><is><t>' + esc(r.company) + '</t></is></c>');
     cells.push(r.formDetail ? '<c r="D' + ri + '"' + st('D') + ' t="inlineStr"><is><t>' + esc(r.formDetail) + '</t></is></c>' : '<c r="D' + ri + '"' + st('D') + '/>');
     AMT.forEach(function(c){
-      if (c === 'F') { cells.push('<c r="F' + ri + '"' + st('F') + '/>'); return; }
       var v = fx2(COL[c] ? r[COL[c]] : 0); tot += v; add(c, v);
       cells.push('<c r="' + c + ri + '"' + st(c) + '><v>' + v + '</v></c>');
     });
