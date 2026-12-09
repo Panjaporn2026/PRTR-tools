@@ -111,7 +111,11 @@ function dmVirtualRows(exclude) {
 // aoa ของ OUTSOURCE ที่จำไว้ (แถวแรก = หัวตาราง) สำหรับ buildCustomerLookup
 function dmOutsourceAoa() { var m = dmLoad(); return m.outsource && m.outsource.length > 1 ? m.outsource : null; }
 // รายชื่อลูกค้าจากไฟล์ BP (หัวตาราง BP Code/BP Name/Tax ID/Address/GroupNum/Payment due) สำหรับ buildCustomerLookup
-function dmCustomerAoa() { return dmBPRows(); }
+function dmCustomerAoa() {
+  var b = dmBPRows(); if (!b) return null;
+  var body = b.slice(1);   // Active ก่อน -> ชื่อซ้ำจะได้ BP ที่ยังใช้งาน
+  return [b[0]].concat(body.filter(dmBPActive), body.filter(function (r) { return !dmBPActive(r); }));
+}
 
 // ── ไฟล์ BP (รายชื่อลูกค้าจาก SAP: CardCode / ชื่อ / Tax ID / ที่อยู่) ─────────────────────────────
 // เก็บแยกจาก OUTSOURCE ของไฟล์ DTW และใช้ก่อนเสมอ (เป็นข้อมูลหลัก) -- จำในเบราว์เซอร์เท่านั้น
@@ -124,8 +128,10 @@ var DM_BP_COLS = [
   ['Payment due', /^(payment ?due|payment ?terms?|payment ?group ?name|credit ?term|เครดิตเทอม)$/],
   ['Zip', /^(zip|zip ?code|zipcode|postal ?code|รหัสไปรษณีย์)$/],
   ['PayToCode', /^(pay ?to ?code|paytocode|branch|สาขา|สาขาลูกค้า)$/],
-  ['Phone', /^(phone|phone1|telephone|tel\.?|เบอร์โทร|โทรศัพท์)$/]
+  ['Phone', /^(phone|phone1|telephone|tel\.?|เบอร์โทร|โทรศัพท์)$/],
+  ['Status', /^(status|สถานะ)$/]
 ];
+function dmBPActive(r) { return !/^inactive$/i.test(String(r[9] || '').trim()); }
 function dmNormHdr(x) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim().toLowerCase(); }
 
 // คืน null ถ้าไฟล์นี้เป็นไฟล์ DTW (มีชีต Head + Line) -- ไม่งั้นอ่านเป็นไฟล์ BP แล้วจำไว้
@@ -133,6 +139,7 @@ function dmNormHdr(x) { return String(x == null ? '' : x).replace(/\s+/g, ' ').t
 function dmTryRememberBP(buf, fileName) {
   var wb = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: false });
   if (wb.SheetNames.indexOf('Head') >= 0 && wb.SheetNames.indexOf('Line') >= 0) return null;
+  var cands = [];
   var mp = dmReadProjMap(wb);
   if (mp) {
     var m1 = dmLoad();
@@ -156,16 +163,21 @@ function dmTryRememberBP(buf, fileName) {
         if (!code || !name) continue;
         rows.push(idx.map(function (j) { return j < 0 ? '' : String(a[j] == null ? '' : a[j]); }));
       }
-      if (!best || rows.length > best.rows.length) best = { rows: rows, sheet: sn, missing: DM_BP_COLS.filter(function (c, k) { return idx[k] < 0; }).map(function (c) { return c[0]; }) };
+      cands.push({ rows: rows, sheet: sn, missing: DM_BP_COLS.filter(function (c, k) { return idx[k] < 0 && c[0] !== 'Status'; }).map(function (c) { return c[0]; }) });
       break;
     }
   });
+  // ไฟล์รายชื่อจาก SAP มีหลายบริษัท (OUTSOURCE / RECRUIT / ES / ...) -- DTW เป็นของ PRTR Group จึงใช้ชีต OUTSOURCE ก่อน
+  var named = cands.filter(function (c) { return /outsource/i.test(c.sheet); });
+  (named.length ? named : cands).forEach(function (c) { if (!best || c.rows.length > best.rows.length) best = c; });
+  var others = cands.filter(function (c) { return c !== best; }).map(function (c) { return c.sheet; });
   if (!best || best.rows.length < 2) throw new Error('ไฟล์ "' + fileName + '" ไม่ใช่ไฟล์ DTW (ไม่มีชีต Head/Line) และไม่พบหัวตารางไฟล์ BP (ต้องมีคอลัมน์ BP Code/CardCode และ BP Name/CardName)');
   var m = dmLoad();
   m.bp = best.rows; m.bpFile = fileName; m.bpDate = new Date().toISOString();
   if (!dmSave(m)) throw new Error('จำไฟล์ BP ไม่ได้ (พื้นที่เก็บในเบราว์เซอร์เต็ม)');
   return { kind: 'bp', count: best.rows.length - 1, sheet: best.sheet, missing: best.missing,
-    note: '📇 จำไฟล์ BP <b>' + dmEsc(fileName) + '</b> แล้ว — ลูกค้า ' + (best.rows.length - 1).toLocaleString() + ' ราย (ชีต ' + dmEsc(best.sheet) + ')' + (best.missing.length ? ' · ไม่พบคอลัมน์: ' + dmEsc(best.missing.join(', ')) : '') };
+    note: '📇 จำไฟล์ BP <b>' + dmEsc(fileName) + '</b> แล้ว — ลูกค้า ' + (best.rows.length - 1).toLocaleString() + ' ราย (ชีต ' + dmEsc(best.sheet) + ')' + (best.missing.length ? ' · ไม่พบคอลัมน์: ' + dmEsc(best.missing.join(', ')) : '') +
+      (others.length ? ' · ไม่ใช้ชีต ' + dmEsc(others.join(', ')) + ' (บริษัทอื่นในกลุ่ม)' : '') };
 }
 function dmEsc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
@@ -230,6 +242,7 @@ function dmBPFind(codeOrName) {
     if (rows[i][0].trim() === k) { hit = rows[i]; break; }
     if (norm(rows[i][1]) === nk) byName.push(rows[i]);
   }
+  if (!hit && byName.length > 1) { var act = byName.filter(dmBPActive); if (act.length === 1) byName = act; }
   if (!hit && byName.length === 1) hit = byName[0];
   if (!hit) return null;
   var o = {}; DM_BP_COLS.forEach(function (c, j) { o[c[0]] = String(hit[j] || '').trim(); });
