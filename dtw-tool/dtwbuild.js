@@ -61,7 +61,7 @@ async function readDTWTemplate(buf, fileName, opts) {
   }
   ['DocNum', 'DocDate', 'CardCode', 'NumAtCard', 'DocTotal', 'Series'].forEach(function (f) { if (!head.letterOf[f]) throw new Error('ชีต Head ไม่มีคอลัมน์ ' + f); });
   ['ParentKey', 'LineNum', 'Price', 'AccountCode'].forEach(function (f) { if (!line.letterOf[f]) throw new Error('ชีต Line ไม่มีคอลัมน์ ' + f); });
-  if (!head.data.length && !(typeof dmHasBP === 'function' && (dmHasBP() || dmProjMapRows()))) throw new Error('ยังไม่มีข้อมูลลูกค้าให้คัดค่า (CardCode/TaxID/ที่อยู่/ธนาคาร) — อัปโหลดไฟล์ DTW ที่กรอกแล้วของลูกค้านี้สักเดือน (ครั้งเดียว ระบบจะจำไว้ในเบราว์เซอร์)');
+  if (!head.data.length && !(typeof dmHasBP === 'function' && (dmHasBP() || dmProjMapRows()))) throw new Error((typeof dmEmbedState !== 'undefined' && dmEmbedState.need ? 'ยังไม่ได้ปลดล็อกข้อมูลลูกค้า (BP) ที่ฝังในเว็บ — ใส่รหัสในช่องด้านบน' : 'ยังไม่มีข้อมูลลูกค้าให้คัดค่า (CardCode/TaxID/ที่อยู่)') + ' หรืออัปโหลดไฟล์ DTW / ไฟล์ BP (ครั้งเดียว ระบบจะจำไว้ในเบราว์เซอร์)');
   var tpl = { fileName: fileName, wb: wb, sst: sst, head: head, line: line, fileHeads: fileHeads, remembered: remembered };
   tpl.d = dbDerive(tpl);
   return tpl;

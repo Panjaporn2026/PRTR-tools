@@ -73,7 +73,7 @@
     } catch (e) { S.tpl = null; status($('dTplStatus'), '❌ ' + h(e.message), 'ms-err'); }
   });
   (async function () {   // แม่แบบในเว็บ + ข้อมูลลูกค้าที่จำไว้ -- โหลดอัตโนมัติ
-    try { await useTpl(await dmFetchTemplate(), '', false); }
+    try { await dmReady; await useTpl(await dmFetchTemplate(), '', false); }
     catch (e) { if (!S.tpl) status($('dTplStatus'), 'ℹ️ ' + h(e.message), 'ms-warn'); }
   })();
 

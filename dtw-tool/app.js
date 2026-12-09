@@ -96,12 +96,12 @@ async function loadTemplate(file) {
 
 // แม่แบบในเว็บ (ไม่มีข้อมูลลูกค้า) โหลดให้อัตโนมัติ -- อัปโหลดไฟล์ DTW เองเมื่อไรก็ใช้ไฟล์นั้นแทน
 (async function () {
-  try { var b = await dmFetchTemplate(); if (!state.templateWb) await loadTemplateBuf(b, '', false); }
+  try { await dmReady; var b = await dmFetchTemplate(); if (!state.templateWb) await loadTemplateBuf(b, '', false); }
   catch (e) { setStatus($('templateStatus'), '⚠️ โหลดแม่แบบในเว็บไม่ได้ (' + esc(e.message) + ') — กรุณาอัปโหลดไฟล์ DTW เดือนก่อน', 'ms-err'); }
 })();
 
 function clearDtwMemory() {
-  if (!confirm('ล้างข้อมูลลูกค้าที่จำไว้ในเบราว์เซอร์นี้ (รายชื่อ OUTSOURCE + ใบล่าสุดของแต่ละลูกค้า)?')) return;
+  if (!confirm('ล้างข้อมูลลูกค้าที่จำไว้ในเบราว์เซอร์นี้ (ไฟล์ BP / Project → BP / รายชื่อ OUTSOURCE / ใบล่าสุดของแต่ละลูกค้า และรหัสปลดล็อก)?')) return;
   dmClear(); location.reload();
 }
 

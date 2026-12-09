@@ -17,7 +17,7 @@ function dmSave(m) {
   m.updated = new Date().toISOString();
   try { localStorage.setItem(DM_KEY, JSON.stringify(m)); return true; } catch (e) { return false; }
 }
-function dmClear() { try { localStorage.removeItem(DM_KEY); } catch (e) {} }
+function dmClear() { try { localStorage.removeItem(DM_KEY); localStorage.removeItem('dtwEmbedPw'); } catch (e) {} }
 function dmStats(m) {
   m = m || dmLoad();
   return { outsource: m.outsource ? Math.max(0, m.outsource.length - 1) : 0, cards: Object.keys(m.cards).length, updated: m.updated };
@@ -143,7 +143,7 @@ function dmTryRememberBP(buf, fileName) {
   var mp = dmReadProjMap(wb);
   if (mp) {
     var m1 = dmLoad();
-    m1.projmap = mp.rows; m1.mapFile = fileName; m1.mapDate = new Date().toISOString();
+    m1.projmap = mp.rows; m1.mapFile = fileName; m1.mapDate = new Date().toISOString(); m1.mapFrom = 'user';
     if (!dmSave(m1)) throw new Error('จำไฟล์ไม่ได้ (พื้นที่เก็บในเบราว์เซอร์เต็ม)');
     return { kind: 'map', count: mp.rows.length - 1, projects: mp.projects, multi: mp.multi,
       note: '🔗 จำไฟล์ Project → BP <b>' + dmEsc(fileName) + '</b> แล้ว — ' + mp.projects.toLocaleString() + ' โปรเจค (' + (mp.rows.length - 1).toLocaleString() + ' แถวที่มี BP Code)' +
@@ -173,7 +173,7 @@ function dmTryRememberBP(buf, fileName) {
   var others = cands.filter(function (c) { return c !== best; }).map(function (c) { return c.sheet; });
   if (!best || best.rows.length < 2) throw new Error('ไฟล์ "' + fileName + '" ไม่ใช่ไฟล์ DTW (ไม่มีชีต Head/Line) และไม่พบหัวตารางไฟล์ BP (ต้องมีคอลัมน์ BP Code/CardCode และ BP Name/CardName)');
   var m = dmLoad();
-  m.bp = best.rows; m.bpFile = fileName; m.bpDate = new Date().toISOString();
+  m.bp = best.rows; m.bpFile = fileName; m.bpDate = new Date().toISOString(); m.bpFrom = 'user';
   if (!dmSave(m)) throw new Error('จำไฟล์ BP ไม่ได้ (พื้นที่เก็บในเบราว์เซอร์เต็ม)');
   return { kind: 'bp', count: best.rows.length - 1, sheet: best.sheet, missing: best.missing,
     note: '📇 จำไฟล์ BP <b>' + dmEsc(fileName) + '</b> แล้ว — ลูกค้า ' + (best.rows.length - 1).toLocaleString() + ' ราย (ชีต ' + dmEsc(best.sheet) + ')' + (best.missing.length ? ' · ไม่พบคอลัมน์: ' + dmEsc(best.missing.join(', ')) : '') +
@@ -248,3 +248,66 @@ function dmBPFind(codeOrName) {
   var o = {}; DM_BP_COLS.forEach(function (c, j) { o[c[0]] = String(hit[j] || '').trim(); });
   return o;
 }
+
+// ── ข้อมูลลูกค้าที่ฝังในเว็บแบบเข้ารหัส (dtw-data.json) ─────────────────────────────────────────
+// ไฟล์ BP + Project → BP ถูกเข้ารหัส AES-GCM (กุญแจจากรหัสผ่านด้วย PBKDF2) -- repo เป็นสาธารณะ
+// คนนอกเห็นแค่ข้อมูลที่อ่านไม่ออก ใส่รหัสครั้งเดียวต่อเบราว์เซอร์ แล้วจะถอดรหัสเก็บไว้ในเครื่องนี้
+var DM_EMBED_URL = 'dtw-data.json';
+var DM_PW_KEY = 'dtwEmbedPw';
+function dmB64(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+async function dmEmbedDecrypt(pw, e) {
+  var S = crypto.subtle;
+  var base = await S.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  var key = await S.deriveKey({ name: 'PBKDF2', salt: dmB64(e.salt), iterations: e.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  var gz = await S.decrypt({ name: 'AES-GCM', iv: dmB64(e.iv) }, key, dmB64(e.ct));
+  var txt = await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  return JSON.parse(txt);
+}
+var dmEmbedState = { need: false, error: '' };
+// โหลดข้อมูลที่ฝังไว้ (ถ้ามีรหัสที่จำไว้ หรือส่งรหัสมา) -- ไฟล์ที่ผู้ใช้อัปโหลดเองหลังวันที่ข้อมูลฝัง จะไม่ถูกทับ
+async function dmEmbedLoad(pw) {
+  var e;
+  try { var r = await fetch(DM_EMBED_URL, { cache: 'no-cache' }); if (!r.ok) return { none: true }; e = await r.json(); }
+  catch (x) { return { none: true }; }
+  var m = dmLoad();
+  if (!pw && m.embedV === e.v && (m.bp || m.projmap)) { dmEmbedState.need = false; return { ok: true }; }
+  var p = pw || (function () { try { return localStorage.getItem(DM_PW_KEY); } catch (x) { return null; } })();
+  if (!p) { dmEmbedState.need = true; return { need: true }; }
+  var d;
+  try { d = await dmEmbedDecrypt(p, e); }
+  catch (x) { dmEmbedState.need = true; dmEmbedState.error = pw ? 'รหัสไม่ถูกต้อง' : ''; if (!pw) try { localStorage.removeItem(DM_PW_KEY); } catch (y) {} return { need: true, bad: true }; }
+  m = dmLoad();
+  var label = 'ข้อมูลในเว็บ ' + d.date;
+  if (!(m.bp && m.bpFrom === 'user' && String(m.bpDate || '') > d.date)) { m.bp = d.bp; m.bpFile = label; m.bpDate = d.date; m.bpFrom = 'embed'; }
+  if (!(m.projmap && m.mapFrom === 'user' && String(m.mapDate || '') > d.date)) { m.projmap = d.projmap; m.mapFile = label; m.mapDate = d.date; m.mapFrom = 'embed'; }
+  m.embedV = e.v;
+  dmSave(m);
+  try { localStorage.setItem(DM_PW_KEY, p); } catch (x) {}
+  dmEmbedState.need = false; dmEmbedState.error = '';
+  return { ok: true, loaded: true };
+}
+var dmReady = (typeof window !== 'undefined' && typeof fetch === 'function') ? dmEmbedLoad().catch(function () { return {}; }) : Promise.resolve({});
+
+// กล่องใส่รหัส (แสดงในทุก .dm-unlock เมื่อยังไม่ได้ปลดล็อก)
+function dmRenderUnlock() {
+  var els = document.querySelectorAll('.dm-unlock');
+  Array.prototype.forEach.call(els, function (el) {
+    if (!dmEmbedState.need) { el.innerHTML = ''; el.style.display = 'none'; return; }
+    el.style.display = '';
+    el.innerHTML = '🔒 <b>ข้อมูลลูกค้า (BP) ฝังไว้ในเว็บแบบเข้ารหัส</b> — ใส่รหัสครั้งเดียว เบราว์เซอร์นี้จะจำไว้ ' +
+      '<input type="password" class="dm-pw" placeholder="รหัสปลดล็อก" style="padding:4px 8px;border:1px solid #ccc;border-radius:6px;width:170px"> ' +
+      '<button type="button" class="btn dm-pw-btn" style="padding:4px 12px">ปลดล็อก</button> ' +
+      '<span class="dm-pw-msg" style="color:#c62828">' + dmEsc(dmEmbedState.error) + '</span>';
+    var inp = el.querySelector('.dm-pw'), btn = el.querySelector('.dm-pw-btn'), msg = el.querySelector('.dm-pw-msg');
+    async function go() {
+      if (!inp.value.trim()) return;
+      btn.disabled = true; msg.style.color = '#666'; msg.textContent = 'กำลังถอดรหัส...';
+      var r = await dmEmbedLoad(inp.value.trim());
+      if (r.ok) { msg.style.color = '#2e7d32'; msg.textContent = 'ปลดล็อกแล้ว'; location.reload(); }
+      else { btn.disabled = false; msg.style.color = '#c62828'; msg.textContent = r.none ? 'ไม่พบไฟล์ข้อมูลในเว็บ' : 'รหัสไม่ถูกต้อง'; }
+    }
+    btn.addEventListener('click', go);
+    inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') go(); });
+  });
+}
+if (typeof document !== 'undefined') dmReady.then(function () { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', dmRenderUnlock); else dmRenderUnlock(); });
