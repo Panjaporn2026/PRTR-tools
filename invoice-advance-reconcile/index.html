@@ -703,17 +703,23 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
     while ((m = re.exec(xml))) out.push({ start: m.index, end: m.index + m[0].length, attrs: m[1], inner: m[2] || '', r: +(m[1].match(/\br="(\d+)"/) || [])[1] });
     return out;
   }
+  // first data row (12) carries the medium top border under the header; rows below it use row 13's thin borders
   function styleRowFrom(book, preferSheets) {
+    const rowStyle = (r) => {
+      const styles = new Map(); const re = new RegExp('<c r="([A-Z]+)' + r.r + '"([^>]*?)(?:\\/>|>)', 'g'); let m;
+      while ((m = re.exec(r.inner))) styles.set(m[1], (m[2].match(/\bs="(\d+)"/) || [])[1]);
+      return { attrs: r.attrs.replace(/\s*\br="\d+"/, ''), styles };
+    };
     for (const sh of preferSheets) {
-      const xml = book.text(sh.path);
-      const r = rowsOf(xml).find((x) => x.r === 12 && /<c\b/.test(x.inner));
-      if (r) {
-        const styles = new Map(); const re = /<c r="([A-Z]+)12"([^>]*?)(?:\/>|>)/g; let m;
-        while ((m = re.exec(r.inner))) styles.set(m[1], (m[2].match(/\bs="(\d+)"/) || [])[1]);
-        return { attrs: r.attrs.replace(/\s*\br="\d+"/, ''), styles };
-      }
+      const rws = rowsOf(book.text(sh.path));
+      const r12 = rws.find((x) => x.r === 12 && /<c\b/.test(x.inner));
+      if (!r12) continue;
+      const r13 = rws.find((x) => x.r === 13 && /<c\b/.test(x.inner));
+      const first = rowStyle(r12);
+      return { first, body: r13 ? rowStyle(r13) : first };
     }
-    return { attrs: '', styles: new Map() };
+    const none = { attrs: '', styles: new Map() };
+    return { first: none, body: none };
   }
   function cellXml(ref, s, item) {
     const sa = s != null ? ` s="${s}"` : '';
@@ -768,12 +774,13 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
     if (detail) {
       detail.rows.forEach((cells, i) => {
         const rn = hdr + 1 + i;
+        const st = i === 0 ? styleRow.first : styleRow.body;
         const byCol = new Map(cells.map((c) => [c.col, c]));
-        const allCols = new Set([...styleRow.styles.keys(), ...byCol.keys()]);
+        const allCols = new Set([...st.styles.keys(), ...byCol.keys()]);
         const ordered = [...allCols].sort((a, b) => colNum(a) - colNum(b));
         let inner = '';
-        for (const col of ordered) inner += cellXml(col + rn, styleRow.styles.get(col), byCol.get(col));
-        body += `<row r="${rn}"${styleRow.attrs}>${inner}</row>`;
+        for (const col of ordered) inner += cellXml(col + rn, st.styles.get(col), byCol.get(col));
+        body += `<row r="${rn}"${st.attrs}>${inner}</row>`;
       });
     }
     sd = sd.slice(0, sd.indexOf('>') + 1) + body;
