@@ -1,6 +1,6 @@
 // ══════════════════════════════════════════════════════
 //  โหมด "จาก Detail (สูตร GL)" — อ่านไฟล์ Detail of Invoice แล้วคิดยอดต่อบัญชีรายได้ของแต่ละคน
-//  จากบล็อกสูตร GL ใต้ตาราง (แถวที่มีรหัส 4112xxxx + สูตรที่อ้างแถวรวม เช่น =+AL120+AM120-EX120)
+//  จากบล็อกสูตร GL ใต้หรือเหนือตาราง (แถวที่มีรหัส 4112xxxx + สูตรที่อ้างแถวรวม เช่น =+AL120+AM120-EX120)
 //  โดยแทนเลขแถวรวมด้วยแถวของคนนั้น — เหมือน skill sap-dtw-invoice ข้อ 2.3 (ไม่ hardcode สูตร)
 //
 //  ไฟล์ Detail ที่บันทึกจากโปรแกรมอื่น (เช่น openpyxl) จะไม่มีค่าที่คำนวณไว้ของสูตร จึงมีตัวคำนวณสูตร
@@ -190,10 +190,11 @@ function parseDetailSheet(sh, name, out) {
     hc: col(/^total invoice.*before vat/), reimCol: col(/^total reimbursement$/), inv: H['invoice'] || 0, memo: H['memo'] || 0
   };
   // บล็อกสูตร GL
-  var gl = [], totRow = 0, reimF = null, fCol = 0;
-  var rows = {};
-  Object.keys(sh.cells).forEach(function (a) { var m = /^([A-Z]+)(\d+)$/.exec(a); var rr = +m[2]; if (rr > hdr) (rows[rr] = rows[rr] || []).push(dgColIdx(m[1])); });
-  Object.keys(rows).map(Number).sort(function (a, b) { return a - b; }).forEach(function (rr) {
+  // ปกติอยู่ใต้ตาราง (เช่น SIEMENS) แต่บางลูกค้าวางไว้เหนือหัวตาราง (เช่น NS BLUESCOPE แถว 20-21 อ้างแถวรวม 24)
+  var gl = [], totRow = 0, reimF = null, fCol = 0, above = false;
+  var rows = {}, rowsAbove = {};
+  Object.keys(sh.cells).forEach(function (a) { var m = /^([A-Z]+)(\d+)$/.exec(a); var rr = +m[2]; var t = rr > hdr ? rows : (rr < hdr ? rowsAbove : null); if (t) (t[rr] = t[rr] || []).push(dgColIdx(m[1])); });
+  function scanGL(rows) { Object.keys(rows).map(Number).sort(function (a, b) { return a - b; }).forEach(function (rr) {
     var cols = rows[rr].sort(function (a, b) { return a - b; });
     for (var i = 0; i < cols.length; i++) {
       var a = dgColLet(cols[i]) + rr, v = sh.cells[a].v;
@@ -210,11 +211,13 @@ function parseDetailSheet(sh, name, out) {
         return;
       }
     }
-  });
+  }); }
+  scanGL(rows);
+  if (!gl.length) { scanGL(rowsAbove); if (gl.length) { above = true; rows = rowsAbove; } }
   if (!gl.length) { out.warnings.push('ชีต "' + name + '" ไม่มีบล็อกสูตร GL (รหัส 4112xxxx) — ข้ามชีตนี้'); return null; }
   // สูตรยอดเบิกคืน (แถวที่มีคำว่า Reim อยู่ในบล็อก GL)
   Object.keys(rows).forEach(function (rr) {
-    if (+rr <= totRow || reimF) return;
+    if ((!above && +rr <= totRow) || (above && +rr === totRow) || reimF) return;
     var hasReim = rows[rr].some(function (ci) { var x = sh.cells[dgColLet(ci) + rr]; return x && typeof x.v === 'string' && /reim/i.test(x.v) && !x.f; });
     var fc = sh.cells[dgColLet(fCol) + rr];
     if (hasReim && fc && fc.f && fc.f.indexOf('!') < 0) reimF = fc.f;
@@ -232,9 +235,16 @@ function parseDetailSheet(sh, name, out) {
     });
   }
   var people = [];
-  for (var r2 = hdr + 1; r2 < totRow; r2++) {
+  var lastRow = above ? sh.maxRow + 1 : totRow;
+  for (var r2 = hdr + 1; r2 < lastRow; r2++) {
     var alt = dgText(sh, dgColLet(C.alt) + r2), nm = C.name ? dgText(sh, dgColLet(C.name) + r2) : alt;
-    if (!alt || !nm) continue;
+    if (!alt) {
+      var nm2 = C.name ? dgText(sh, dgColLet(C.name) + r2) : '';
+      var amt2 = C.hc ? dgRound2(num(dgColLet(C.hc) + r2)) : 0;
+      if (nm2 && amt2) out.warnings.push('ชีต "' + name + '" แถว ' + r2 + ' (' + nm2 + ') ไม่มี Alternate ID แต่มียอด ' + amt2.toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' — ไม่ได้นำไปออกใบ กรุณาเติม Alternate ID ใน Detail');
+      continue;
+    }
+    if (!nm) continue;
     var glAmt = {};
     gl.forEach(function (g) { glAmt[g.code] = dgRound2((glAmt[g.code] || 0) + dgEval(rowFormula(g.f, r2), num)); });
     var reim = reimF ? dgEval(rowFormula(reimF, r2), num) : (C.reimCol ? num(dgColLet(C.reimCol) + r2) : 0);
