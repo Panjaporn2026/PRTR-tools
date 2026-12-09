@@ -555,7 +555,7 @@ var GROUP_DEFS=[
 ];
 
 // ค่าเริ่มต้น "แยกตาม" รายบริษัท (เลือกให้อัตโนมัติเมื่ออัพโหลด ผู้ใช้เอาติ๊กออกได้)
-var DEFAULT_SPLIT=[{company:/KOHLER/i,labels:['Cost Center (Invoice Group)']}];
+var DEFAULT_SPLIT=[{company:/KOHLER/i,labels:['Cost Center (Invoice Group)']},{company:/DKSH/i,labels:['Company name']}];
 function applyDefaultSplit(f){DEFAULT_SPLIT.forEach(function(d){if(!d.company.test(f.company||''))return;
   d.labels.forEach(function(lab){Object.keys(f.splitCols||{}).forEach(function(k){if(norm(k.slice(3))===norm(lab))groupByState[k]=true;});});});}
 function dbg(m){console.log(m);}
