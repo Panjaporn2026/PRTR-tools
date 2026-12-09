@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice Advance Reconcile · OSInvoice Tools</title>
+<link rel="icon" type="image/png" href="../assets/favicon-64.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* PRTR Design Tokens — GENERATED FILE, ห้ามแก้มือ */
+/* แก้ที่ tokens.json แล้วรัน: python3 build_tokens.py */
+/* version 0.1.0 */
+
+:root {
+  /* --- brand red --- */
+  --prtr-red-50: #FEF2F3;
+  --prtr-red-100: #FDE0E2;
+  --prtr-red-200: #FAC0C4;
+  --prtr-red-300: #F58F96;
+  --prtr-red-400: #EF5B65;
+  --prtr-red-500: #E82631;
+  --prtr-red-600: #D0161F;
+  --prtr-red-700: #AB121A;
+  --prtr-red-800: #860E14;
+  --prtr-red-900: #610A0F;
+  --prtr-primary: #E82631;
+  --prtr-primary-text: #D0161F;
+
+  /* --- neutral --- */
+  --prtr-neutral-0: #FFFFFF;
+  --prtr-neutral-50: #FAF9F9;
+  --prtr-neutral-100: #F4F2F3;
+  --prtr-neutral-200: #E7E4E5;
+  --prtr-neutral-300: #D2CDCE;
+  --prtr-neutral-400: #A9A2A4;
+  --prtr-neutral-500: #77696C;
+  --prtr-neutral-600: #5C5457;
+  --prtr-neutral-700: #443E40;
+  --prtr-neutral-800: #2A2527;
+  --prtr-neutral-850: #1E1B1D;
+  --prtr-neutral-900: #171416;
+  --prtr-neutral-950: #0D0B0C;
+
+  /* --- semantic --- */
+  --prtr-success: #0E8A5F;
+  --prtr-success-bg: #E6F5EE;
+  --prtr-success-text: #0A6A49;
+  --prtr-warning: #B45309;
+  --prtr-warning-bg: #FDF3E5;
+  --prtr-warning-text: #8A3F07;
+  --prtr-error: #B3121B;
+  --prtr-error-bg: #FDECEE;
+  --prtr-error-text: #8E0E15;
+  --prtr-info: #1D63C7;
+  --prtr-info-bg: #EAF1FC;
+  --prtr-info-text: #164C9B;
+
+  /* --- surface roles (ใช้ตัวนี้ใน UI ไม่ใช่สีดิบข้างบน) --- */
+  --prtr-bg:            var(--prtr-neutral-0);
+  --prtr-bg-subtle:     var(--prtr-neutral-50);
+  --prtr-surface:       var(--prtr-neutral-0);
+  --prtr-surface-hover: var(--prtr-neutral-100);
+  --prtr-border:        var(--prtr-neutral-200);
+  --prtr-border-strong: var(--prtr-neutral-300);
+  --prtr-text:          var(--prtr-neutral-900);
+  --prtr-text-muted:    var(--prtr-neutral-600);
+  --prtr-text-subtle:   var(--prtr-neutral-500);
+  --prtr-text-inverse:  var(--prtr-neutral-0);
+  --prtr-accent:        var(--prtr-red-500);
+  --prtr-accent-hover:  var(--prtr-red-600);
+  --prtr-accent-press:  var(--prtr-red-700);
+  --prtr-focus-ring:    var(--prtr-red-500);
+  /* ปุ่ม primary มี token ของตัวเอง เพราะในธีมมืดต้องสลับทิศ
+     ห้ามใช้ --prtr-accent-hover เป็นพื้นปุ่ม มันหมายถึง 'แดงเข้มขึ้น' ในธีมสว่าง
+     แต่หมายถึง 'แดงสว่างขึ้น' ในธีมมืด */
+  --prtr-btn-primary-bg:    var(--prtr-red-600);  /* AA 5.50 กับตัวขาว */
+  --prtr-btn-primary-text:  var(--prtr-neutral-0);
+  --prtr-btn-primary-hover: var(--prtr-red-700);
+
+  /* --- chart: โหมดสถานะ (ข้อมูลที่มีดี/แย่) --- */
+  --prtr-st-good: #0E8A5F;
+  --prtr-st-good-soft: #E6F5EE;
+  --prtr-st-good-text: #0A6A49;
+  --prtr-st-warn: #B45309;
+  --prtr-st-warn-soft: #FDF3E5;
+  --prtr-st-warn-text: #8A3F07;
+  --prtr-st-bad: #B3121B;
+  --prtr-st-bad-soft: #FDECEE;
+  --prtr-st-bad-text: #8E0E15;
+  --prtr-st-neutral: #1D63C7;
+  --prtr-st-neutral-soft: #EAF1FC;
+  --prtr-st-neutral-text: #164C9B;
+
+  /* --- chart: ไล่เฉดแดงแบรนด์ (ข้อมูลที่มีแต่มากน้อย ไม่มีดี/แย่) --- */
+  --prtr-ramp-1: #640D13;
+  --prtr-ramp-on-1: #FFFFFF;
+  --prtr-ramp-2: #8C141C;
+  --prtr-ramp-on-2: #FFFFFF;
+  --prtr-ramp-3: #B81D26;
+  --prtr-ramp-on-3: #FFFFFF;
+  --prtr-ramp-4: #DC242E;
+  --prtr-ramp-on-4: #FFFFFF;
+  --prtr-ramp-5: #EB6669;
+  --prtr-ramp-on-5: #171416;
+  --prtr-ramp-6: #F09E9F;
+  --prtr-ramp-on-6: #171416;
+  --prtr-ramp-7: #F6CDCE;
+  --prtr-ramp-on-7: #171416;
+
+  /* --- chart: categorical (แต่ละส่วนเป็นคนละหัวข้อ ไม่มีดี/แย่ ไม่มีลำดับ) --- */
+  /* ใช้ได้สูงสุด 7 สี — เกินกว่านี้ตาแยกไม่ออกไม่ว่าจะเลือกสีดีแค่ไหน ถ้ามีหมวดมากกว่า 7 ให้เรียงจากมากไปน้อย เอา 6 อันดับแรก แล้วรวมที่เหลือเป็น 'อื่นๆ' สีเทา */
+  --prtr-chart-1: #A8760F;        /* amber */
+  --prtr-chart-on-1: #171416;
+  --prtr-chart-2: #73351B;        /* umber */
+  --prtr-chart-on-2: #FFFFFF;
+  --prtr-chart-3: #1A5124;        /* forest */
+  --prtr-chart-on-3: #FFFFFF;
+  --prtr-chart-4: #007A77;        /* teal */
+  --prtr-chart-on-4: #FFFFFF;
+  --prtr-chart-5: #3F98D2;        /* azure */
+  --prtr-chart-on-5: #171416;
+  --prtr-chart-6: #9D85C7;        /* lilac */
+  --prtr-chart-on-6: #171416;
+  --prtr-chart-7: #8E4C7D;        /* plum */
+  --prtr-chart-on-7: #FFFFFF;
+  --prtr-chart-highlight: #E82631; /* แดงแบรนด์ = ตัวเน้นเท่านั้น */
+  --prtr-chart-dim: #D2CDCE;
+  --prtr-chart-line: #77696C;
+  --prtr-chart-track: #F4F2F3;
+  --prtr-chart-gridline: #E7E4E5;
+  --prtr-chart-axis: #5C5457;
+
+  /* --- typography --- */
+  --prtr-font: 'Montserrat', 'Prompt', sans-serif;
+  --prtr-font-en: 'Montserrat', sans-serif;
+  --prtr-font-th: 'Prompt', sans-serif;
+  --prtr-font-mono: 'JetBrains Mono', 'SF Mono', monospace;
+  --prtr-display-size: 60px;
+  --prtr-display-line: 1.2;
+  --prtr-display-weight: 700;
+  --prtr-display-color: var(--prtr-text);
+  --prtr-h1-size: 40px;
+  --prtr-h1-line: 1.2;
+  --prtr-h1-weight: 700;
+  --prtr-h1-color: var(--prtr-accent);
+  --prtr-h2-size: 28px;
+  --prtr-h2-line: 1.3;
+  --prtr-h2-weight: 700;
+  --prtr-h2-color: var(--prtr-text);
+  --prtr-h3-size: 20px;
+  --prtr-h3-line: 1.4;
+  --prtr-h3-weight: 600;
+  --prtr-h3-color: var(--prtr-text);
+  --prtr-h4-size: 16px;
+  --prtr-h4-line: 1.45;
+  --prtr-h4-weight: 600;
+  --prtr-h4-color: var(--prtr-text);
+  --prtr-body-size: 15px;
+  --prtr-body-line: 1.65;
+  --prtr-body-weight: 400;
+  --prtr-body-color: var(--prtr-text);
+  --prtr-small-size: 13px;
+  --prtr-small-line: 1.55;
+  --prtr-small-weight: 400;
+  --prtr-small-color: var(--prtr-text-muted);
+  --prtr-caption-size: 12px;
+  --prtr-caption-line: 1.4;
+  --prtr-caption-weight: 500;
+  --prtr-caption-color: var(--prtr-text-subtle);
+
+  /* --- ข้อความในกราฟ: หนึ่งกราฟมีตัวหนา 700 ได้ชุดเดียว --- */
+  --prtr-ct-value-size: 11px;
+  --prtr-ct-value-weight: 600;
+  --prtr-ct-value-color: var(--prtr-text);
+  --prtr-ct-value-key-size: 12px;
+  --prtr-ct-value-key-weight: 700;
+  --prtr-ct-value-key-color: var(--prtr-text);
+  --prtr-ct-label-size: 11px;
+  --prtr-ct-label-weight: 400;
+  --prtr-ct-label-color: var(--prtr-text-muted);
+  --prtr-ct-axis-size: 11px;
+  --prtr-ct-axis-weight: 400;
+  --prtr-ct-axis-color: var(--prtr-text-subtle);
+
+  /* --- gradient (มี 2 ตัวเท่านั้นที่อนุญาต) --- */
+  --prtr-gradient-brand: linear-gradient(135deg, #E82631 0%, #AB121A 100%);
+  --prtr-gradient-sidebar: linear-gradient(165deg, #B81D26 0%, #7A1119 55%, #4E0A10 100%);
+
+  /* --- space / radius / shadow --- */
+  --prtr-space-1: 4px;
+  --prtr-space-2: 8px;
+  --prtr-space-3: 12px;
+  --prtr-space-4: 16px;
+  --prtr-space-5: 24px;
+  --prtr-space-6: 32px;
+  --prtr-space-7: 48px;
+  --prtr-space-8: 64px;
+  --prtr-space-9: 96px;
+  --prtr-radius-sm: 4px;
+  --prtr-radius-md: 8px;
+  --prtr-radius-lg: 12px;
+  --prtr-radius-xl: 16px;
+  --prtr-radius-full: 9999px;
+  --prtr-shadow-sm: 0 1px 2px rgba(23,20,22,0.06);
+  --prtr-shadow-md: 0 2px 8px rgba(23,20,22,0.08);
+  --prtr-shadow-lg: 0 8px 24px rgba(23,20,22,0.10);
+  --prtr-shadow-card: 0 1px 2px rgba(23,20,22,0.07), 0 8px 20px -10px rgba(23,20,22,0.16);
+  --prtr-shadow-card-hover: 0 1px 3px rgba(23,20,22,0.09), 0 16px 32px -14px rgba(23,20,22,0.22);
+}
+
+/* --- dark mode --- */
+:root[data-theme="dark"] {
+  /* พื้นหน้าต้องเข้มกว่าพื้นผิวการ์ดเสมอ ไม่งั้นการ์ดจะหายไปกับพื้นหลัง */
+  --prtr-bg:            var(--prtr-neutral-950);
+  --prtr-bg-subtle:     var(--prtr-neutral-950);
+  --prtr-surface:       var(--prtr-neutral-850);
+  --prtr-surface-hover: var(--prtr-neutral-800);
+  --prtr-border:        var(--prtr-neutral-800);
+  --prtr-border-strong: var(--prtr-neutral-700);
+  --prtr-text:          var(--prtr-neutral-50);
+  /* ในธีมมืดต้องเลื่อนขึ้นหนึ่งขั้น neutral-500 บนพื้นเกือบดำได้ contrast แค่ 3.4 */
+  --prtr-text-muted:    var(--prtr-neutral-300);
+  --prtr-text-subtle:   var(--prtr-neutral-400);
+  --prtr-text-inverse:  var(--prtr-neutral-950);
+  /* red-500 บนพื้นเกือบดำได้ contrast 4.46 พอสำหรับ UI แต่ตัวหนังสือใช้ 400 ปลอดภัยกว่า (6.15) */
+  --prtr-accent:        var(--prtr-red-400);
+  --prtr-accent-hover:  var(--prtr-red-300);
+  --prtr-accent-press:  var(--prtr-red-200);
+  --prtr-focus-ring:    var(--prtr-red-400);
+  /* ปุ่มในธีมมืด: พื้นสว่าง + ตัวหนังสือเข้ม (contrast 5.40) กลับทิศจากธีมสว่าง */
+  --prtr-btn-primary-bg:    var(--prtr-red-400);
+  --prtr-btn-primary-text:  var(--prtr-neutral-900);
+  --prtr-btn-primary-hover: var(--prtr-red-300);
+  /* ชุด categorical ของธีมมืด — เฉดเดียวกับธีมสว่างทุกตัว ยกความสว่างขึ้นทั้งชุด
+     ต้องยกแบบรักษาระยะห่าง ไม่ใช่ยกไปกองที่ความสว่างเดียวกัน
+     เพราะเมื่อจำลองตาบอดสี ความสว่างคือตัวแยกที่เหลืออยู่ตัวเดียว */
+  --prtr-chart-1:    #ECAB36;        /* amber */
+  --prtr-chart-on-1: #0D0B0C;
+  --prtr-chart-2:    #C56C47;        /* umber */
+  --prtr-chart-on-2: #0D0B0C;
+  --prtr-chart-3:    #4B9354;        /* forest */
+  --prtr-chart-on-3: #0D0B0C;
+  --prtr-chart-4:    #1BB9B5;        /* teal */
+  --prtr-chart-on-4: #0D0B0C;
+  --prtr-chart-5:    #92CDFE;        /* azure */
+  --prtr-chart-on-5: #0D0B0C;
+  --prtr-chart-6:    #D4BBFE;        /* lilac */
+  --prtr-chart-on-6: #0D0B0C;
+  --prtr-chart-7:    #D97FC1;        /* plum */
+  --prtr-chart-on-7: #0D0B0C;
+  --prtr-chart-track:   var(--prtr-neutral-800);
+  --prtr-chart-line:    var(--prtr-neutral-400);
+  /* สามตัวนี้เคยไม่มีค่าธีมมืด ตัวอักษรแกนจึงเหลือ contrast 2.33 บนพื้นดำ
+     และเส้นตารางกับแท่งจางกลับสว่างจ้ากว่าพื้น ซึ่งกลับด้านจากที่ควรเป็น */
+  --prtr-chart-axis:    var(--prtr-neutral-300);
+  --prtr-chart-gridline: var(--prtr-neutral-800);
+  --prtr-chart-dim:     var(--prtr-neutral-700);
+  /* บนพื้นเข้ม เงาแบบโปร่งจางมองไม่เห็น ต้องเข้มขึ้นและฟุ้งกว้างกว่า */
+  --prtr-shadow-card:       0 1px 2px rgba(0,0,0,0.55), 0 10px 26px -12px rgba(0,0,0,0.75);
+  --prtr-shadow-card-hover: 0 1px 3px rgba(0,0,0,0.6), 0 18px 38px -16px rgba(0,0,0,0.85);
+  /* สถานะบนพื้นเข้มต้องสว่างขึ้นเพื่อให้ contrast พอ */
+  --prtr-st-good:       #34C88A;
+  --prtr-st-warn:       #E8A33D;
+  --prtr-st-bad:        #F2646E;
+  --prtr-st-neutral:    #5B9BE8;
+  --prtr-st-good-soft:    #103226;
+  --prtr-st-warn-soft:    #33240F;
+  --prtr-st-bad-soft:     #3A1418;
+  --prtr-st-neutral-soft: #10233D;
+  --prtr-st-good-text:    #34C88A;
+  --prtr-st-warn-text:    #E8A33D;
+  --prtr-st-bad-text:     #F2646E;
+  --prtr-st-neutral-text: #5B9BE8;
+  --prtr-ramp-1: #F6CDCE;
+  --prtr-ramp-on-1: #0D0B0C;
+  --prtr-ramp-2: #F1A8AA;
+  --prtr-ramp-on-2: #0D0B0C;
+  --prtr-ramp-3: #ED8183;
+  --prtr-ramp-on-3: #0D0B0C;
+  --prtr-ramp-4: #EA5055;
+  --prtr-ramp-on-4: #0D0B0C;
+  --prtr-ramp-5: #CA202A;
+  --prtr-ramp-on-5: #FAF9F9;
+  --prtr-ramp-6: #99171F;
+  --prtr-ramp-on-6: #FAF9F9;
+  --prtr-ramp-7: #6F0F15;
+  --prtr-ramp-on-7: #FAF9F9;
+}
+
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--prtr-bg-subtle);color:var(--prtr-text);font-family:var(--prtr-font);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:var(--prtr-primary-text)}
+.topbar{background:var(--prtr-surface);border-bottom:1px solid var(--prtr-border)}
+.topbar__in{max-width:1080px;margin:0 auto;padding:var(--prtr-space-3) var(--prtr-space-5);display:flex;align-items:center;gap:var(--prtr-space-3)}
+.topbar img{height:28px;width:auto}
+.topbar a.brand{font-size:16px;font-weight:600;color:var(--prtr-text);text-decoration:none;line-height:1.5}
+.wrap{max-width:1080px;margin:0 auto;padding:var(--prtr-space-6) var(--prtr-space-5) var(--prtr-space-8)}
+.crumb{font-size:13px;line-height:1.6;color:var(--prtr-text-muted);margin-bottom:var(--prtr-space-2)}
+.crumb a{color:var(--prtr-text-muted)}
+.pagehead{padding-bottom:var(--prtr-space-5);border-bottom:1px solid var(--prtr-border);margin-bottom:var(--prtr-space-6)}
+.pagehead h1{margin:0 0 var(--prtr-space-2);font-size:28px;line-height:1.35;font-weight:700;color:var(--prtr-h1-color)}
+.pagehead p{margin:0;color:var(--prtr-text-muted);max-width:760px}
+.card{background:var(--prtr-surface);border-radius:var(--prtr-radius-lg);box-shadow:var(--prtr-shadow-card);padding:var(--prtr-space-5);min-width:0}
+.stack{display:flex;flex-direction:column;gap:var(--prtr-space-6)}
+h2{font-size:20px;line-height:1.45;font-weight:600;margin:0 0 var(--prtr-space-1)}
+.sub{font-size:13px;line-height:1.6;color:var(--prtr-text-muted);margin:0 0 var(--prtr-space-4)}
+.steps{margin:0;padding-left:22px;color:var(--prtr-text)}
+.steps li{margin:2px 0}
+.steps .muted{color:var(--prtr-text-muted)}
+.drops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--prtr-space-4)}
+@media (max-width:860px){.drops{grid-template-columns:minmax(0,1fr)}}
+.drop{position:relative;border:1px dashed var(--prtr-border-strong);border-radius:var(--prtr-radius-md);padding:var(--prtr-space-4);display:flex;flex-direction:column;gap:var(--prtr-space-2);min-height:168px;background:var(--prtr-surface);transition:background .15s,border-color .15s}
+.drop:hover,.drop.is-over{background:var(--prtr-surface-hover)}
+.drop.is-filled{border-style:solid;border-color:var(--prtr-border-strong);background:var(--prtr-bg-subtle)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop__num{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:var(--prtr-radius-full);background:var(--prtr-neutral-100);color:var(--prtr-text);font-size:13px;font-weight:600}
+.drop.is-filled .drop__num{background:var(--prtr-btn-primary-bg);color:var(--prtr-btn-primary-text)}
+.drop__title{font-weight:600;font-size:15px;line-height:1.5}
+.drop__hint{font-size:13px;line-height:1.6;color:var(--prtr-text-muted)}
+.drop__file{font-size:13px;line-height:1.5;color:var(--prtr-text);word-break:break-all;margin-top:auto}
+.drop__file small{display:block;color:var(--prtr-text-muted)}
+.tag{display:inline-block;font-size:12px;line-height:1.5;padding:0 8px;border-radius:var(--prtr-radius-full);background:var(--prtr-neutral-100);color:var(--prtr-text-muted);margin-left:6px;font-weight:500}
+.actions{display:flex;gap:var(--prtr-space-3);align-items:center;flex-wrap:wrap;margin-top:var(--prtr-space-5)}
+.btn{text-decoration:none;font:inherit;font-weight:600;font-size:15px;line-height:1.5;border-radius:var(--prtr-radius-md);padding:10px 18px;cursor:pointer;border:1px solid transparent;display:inline-flex;align-items:center;gap:8px}
+.btn--primary{background:var(--prtr-btn-primary-bg);color:var(--prtr-btn-primary-text)}
+.btn--primary:hover{background:var(--prtr-btn-primary-hover)}
+.btn--primary:disabled{background:var(--prtr-neutral-300);color:var(--prtr-neutral-600);cursor:not-allowed}
+.btn--secondary{background:transparent;border-color:var(--prtr-border-strong);color:var(--prtr-text)}
+.btn--secondary:hover{background:var(--prtr-surface-hover)}
+.btn--ghost{background:transparent;color:var(--prtr-text-muted)}
+.btn--ghost:hover{background:var(--prtr-surface-hover)}
+.btn:focus-visible{outline:2px solid var(--prtr-focus-ring);outline-offset:2px}
+.status{font-size:13px;line-height:1.6;color:var(--prtr-text-muted)}
+.alert{border-radius:var(--prtr-radius-md);padding:var(--prtr-space-3) var(--prtr-space-4);font-size:14px;line-height:1.6;display:flex;gap:10px}
+.alert--error{background:var(--prtr-error-bg);color:var(--prtr-error-text)}
+.alert--warn{background:var(--prtr-warning-bg);color:var(--prtr-warning-text)}
+.alert--ok{background:var(--prtr-success-bg);color:var(--prtr-success-text)}
+.alert ul{margin:0;padding-left:18px}
+.alert strong{display:block}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--prtr-space-4);margin-bottom:var(--prtr-space-5)}
+@media (max-width:860px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--prtr-bg-subtle);border-radius:var(--prtr-radius-md);padding:var(--prtr-space-3) var(--prtr-space-4);min-width:0}
+.kpi__label{font-size:13px;line-height:1.6;color:var(--prtr-text-muted)}
+.kpi__value{font-size:20px;line-height:1.45;font-weight:600;font-variant-numeric:tabular-nums;word-break:break-word}
+.kpi__value.is-key{color:var(--prtr-primary-text)}
+.kpi__note{font-size:12px;line-height:1.6;color:var(--prtr-text-muted)}
+.tablewrap{overflow-x:auto;min-width:0}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.5}
+th{background:var(--prtr-bg-subtle);color:var(--prtr-text-muted);font-weight:600;text-align:left;padding:10px 12px;border-bottom:1px solid var(--prtr-border);white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid var(--prtr-border);white-space:nowrap}
+tbody tr:hover td{background:var(--prtr-surface-hover)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+tfoot td{font-weight:600;border-bottom:none}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;line-height:1.5;padding:1px 8px;border-radius:var(--prtr-radius-full);font-weight:600}
+.pill--ok{background:var(--prtr-st-good-soft);color:var(--prtr-st-good-text)}
+.pill--bad{background:var(--prtr-st-bad-soft);color:var(--prtr-st-bad-text)}
+.pos{color:var(--prtr-st-good-text)} .neg{color:var(--prtr-st-bad-text)}
+.downloads{display:flex;flex-direction:column;gap:var(--prtr-space-3)}
+.dl{display:flex;align-items:center;justify-content:space-between;gap:var(--prtr-space-4);padding:var(--prtr-space-3) var(--prtr-space-4);background:var(--prtr-bg-subtle);border-radius:var(--prtr-radius-md);flex-wrap:wrap}
+.dl__name{font-weight:600;word-break:break-all}
+.dl__desc{font-size:13px;line-height:1.6;color:var(--prtr-text-muted)}
+details{margin-top:var(--prtr-space-4)}
+summary{cursor:pointer;color:var(--prtr-text-muted);font-size:13px}
+pre{white-space:pre-wrap;font-family:var(--prtr-font-mono);font-size:12px;line-height:1.6;color:var(--prtr-text-muted);background:var(--prtr-bg-subtle);padding:var(--prtr-space-3);border-radius:var(--prtr-radius-md);margin:var(--prtr-space-2) 0 0}
+.hidden{display:none !important}
+footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var(--prtr-space-6) 0}
+@media (max-width:560px){.pagehead h1{font-size:22px;color:var(--prtr-primary-text)}.wrap{padding:var(--prtr-space-5) var(--prtr-space-4) var(--prtr-space-7)}}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="topbar__in">
+  <img src="../assets/prtr-logo.svg" alt="PRTR" onerror="this.remove()">
+  <a class="brand" href="../">OSInvoice Tools</a>
+</div></header>
+
+<main class="wrap">
+  <div class="crumb"><a href="../">หน้าหลัก</a> / Invoice Advance Reconcile</div>
+  <div class="pagehead">
+    <h1>Invoice Advance Reconcile</h1>
+    <p>อัปโหลดไฟล์ Invoice Advance ที่ออกไปเมื่อต้นเดือน + Detail Actual จากระบบ (+ Detail Advance เดือนถัดไป) แล้วได้ไฟล์ Reconcile และไฟล์ Invoice Advance เดือนถัดไปที่ทำสูตรหน้า Reconcile for GL ให้ครบ ยอดต้อง = Detail ทุก Cost Center</p>
+  </div>
+
+  <div class="stack">
+    <section class="card">
+      <h2>อัปโหลดไฟล์</h2>
+      <p class="sub">ไฟล์ทั้งหมดประมวลผลในเบราว์เซอร์นี้เท่านั้น ไม่มีการส่งข้อมูลออกไปไหน</p>
+      <div class="drops">
+        <label class="drop" id="d-advance">
+          <input type="file" accept=".xlsx" data-slot="advance">
+          <span class="drop__num">1</span>
+          <span class="drop__title">Invoice Advance (ต้นเดือน)</span>
+          <span class="drop__hint">ไฟล์ที่ออก Invoice Advance ไปเมื่อต้นเดือน เช่น "TIME PHORIA BA - Invoice Advance 1126.xlsx" — ชีท 3. INV - ADVANCE TM ต้องมีข้อมูล</span>
+          <span class="drop__file" data-file>คลิกหรือลากไฟล์มาวาง</span>
+        </label>
+        <label class="drop" id="d-actual">
+          <input type="file" accept=".xlsx" data-slot="actual">
+          <span class="drop__num">2</span>
+          <span class="drop__title">Detail Actual (ระบบ)</span>
+          <span class="drop__hint">Details_Of_Invoice_With_Fee ของเดือนเดียวกัน (ยอดจ่ายจริง) → ชีท 2. INV - ACTUAL LM</span>
+          <span class="drop__file" data-file>คลิกหรือลากไฟล์มาวาง</span>
+        </label>
+        <label class="drop" id="d-next">
+          <input type="file" accept=".xlsx" data-slot="next">
+          <span class="drop__num">3</span>
+          <span class="drop__title">Detail Advance เดือนถัดไป <span class="tag">ไม่บังคับ</span></span>
+          <span class="drop__hint">Details_Of_Invoice_With_Fee ของเดือนถัดไป → ชีท 3. INV - ADVANCE TM ของไฟล์ Invoice Advance เดือนใหม่</span>
+          <span class="drop__file" data-file>คลิกหรือลากไฟล์มาวาง</span>
+        </label>
+      </div>
+      <div class="actions">
+        <button class="btn btn--primary" id="run" disabled>ประมวลผล</button>
+        <button class="btn btn--ghost" id="reset">ล้างไฟล์</button>
+        <span class="status" id="status">ต้องมีไฟล์ 1 และ 2</span>
+      </div>
+      <details>
+        <summary>เครื่องมือนี้ทำอะไรบ้าง</summary>
+        <ol class="steps">
+          <li>ย้ายข้อมูลชีท <b>3. INV - ADVANCE TM</b> (Advance เดือนนี้) ไปชีท <b>1. INV - ADVANCE LM</b></li>
+          <li>วางข้อมูล Detail Actual จากระบบลงชีท <b>2. INV - ACTUAL LM</b></li>
+          <li>ล้างชีท 3 → ได้ไฟล์ <b>Reconcile</b> · ถ้าอัปโหลดไฟล์ 3 จะวาง Advance เดือนถัดไปลงชีท 3 → ได้ไฟล์ <b>Invoice Advance เดือนใหม่</b> อีกไฟล์</li>
+          <li>ทำสูตรหน้า <b>Reconcile for GL</b> ใหม่ทั้งหมดจากหัวคอลัมน์ (รวมตาม Cost Center), เพิ่มแถว <b>Check vs Detail (ต้อง = 0)</b>, ปรับเดือนในหัวตาราง และวันที่ใน INVOICE RECONCILE</li>
+          <li class="muted">รูปแบบชีท สี และสูตรอื่นในไฟล์คงเดิม · สูตรคำนวณใหม่เองเมื่อเปิดใน Excel</li>
+        </ol>
+      </details>
+    </section>
+
+    <div id="error" class="alert alert--error hidden" role="alert"></div>
+
+    <section class="card hidden" id="result">
+      <h2 id="resTitle">ผลการ Reconcile</h2>
+      <p class="sub" id="resSub"></p>
+      <div class="kpis" id="kpis"></div>
+      <div id="warns"></div>
+      <div class="tablewrap" style="margin-top:var(--prtr-space-4)">
+        <table>
+          <thead><tr><th>Cost Center</th><th class="num">คน (Adv / Act)</th><th class="num">Adv. (Invoice ต้นเดือน)</th><th class="num">Actual</th><th class="num">ผลต่าง (Adjust)</th><th>ยอด = Detail</th></tr></thead>
+          <tbody id="rows"></tbody>
+          <tfoot id="foot"></tfoot>
+        </table>
+      </div>
+      <h2 style="margin-top:var(--prtr-space-6)">ดาวน์โหลด</h2>
+      <p class="sub">เปิดใน Excel แล้วตรวจแถว "Check vs Detail (ต้อง = 0)" ในหน้า Reconcile for GL ว่าเป็น 0 ทุกช่อง</p>
+      <div class="downloads" id="downloads"></div>
+      <details><summary>รายละเอียดการทำงาน</summary><pre id="log"></pre></details>
+    </section>
+  </div>
+</main>
+<footer>OSInvoice Tools สำหรับทีม PRTR</footer>
+
+<script>
+/* PRTR Invoice Advance → Reconcile core (browser + node). No external libraries.
+ * Exposes globalThis.PRTRRecon = { readZip, writeZip, buildOutputs, ... }
+ */
+(function (G) {
+  'use strict';
+
+  /* ----------------------------- ZIP ----------------------------- */
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(u8) {
+    let c = 0xffffffff;
+    for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  async function pipe(u8, stream) {
+    const out = new Response(new Blob([u8]).stream().pipeThrough(stream));
+    return new Uint8Array(await out.arrayBuffer());
+  }
+  const inflate = (u8) => pipe(u8, new DecompressionStream('deflate-raw'));
+  const deflate = (u8) => pipe(u8, new CompressionStream('deflate-raw'));
+
+  async function readZip(buf) {
+    const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('ไม่ใช่ไฟล์ .xlsx (zip) ที่ถูกต้อง');
+    const n = dv.getUint16(eocd + 10, true);
+    let p = dv.getUint32(eocd + 16, true);
+    const files = new Map();
+    const td = new TextDecoder();
+    for (let i = 0; i < n; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('zip central directory เสีย');
+      const method = dv.getUint16(p + 10, true);
+      const csize = dv.getUint32(p + 20, true);
+      const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+      const off = dv.getUint32(p + 42, true);
+      const name = td.decode(u8.subarray(p + 46, p + 46 + nlen));
+      p += 46 + nlen + elen + clen;
+      if (name.endsWith('/')) continue;
+      const lnl = dv.getUint16(off + 26, true), lel = dv.getUint16(off + 28, true);
+      const data = u8.subarray(off + 30 + lnl + lel, off + 30 + lnl + lel + csize);
+      files.set(name, method === 0 ? data.slice() : await inflate(data));
+    }
+    return files;
+  }
+
+  async function writeZip(files) {
+    const te = new TextEncoder();
+    const order = [...files.keys()].sort((a, b) =>
+      (a === '[Content_Types].xml' ? -1 : b === '[Content_Types].xml' ? 1 : 0));
+    const parts = [], central = [];
+    let offset = 0;
+    for (const name of order) {
+      const raw = files.get(name);
+      const nb = te.encode(name);
+      const comp = await deflate(raw);
+      const crc = crc32(raw);
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+      lh.setUint16(8, 8, true); lh.setUint32(14, crc, true);
+      lh.setUint32(18, comp.length, true); lh.setUint32(22, raw.length, true); lh.setUint16(26, nb.length, true);
+      parts.push(new Uint8Array(lh.buffer), nb, comp);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
+      ch.setUint16(8, 0x0800, true); ch.setUint16(10, 8, true); ch.setUint32(16, crc, true);
+      ch.setUint32(20, comp.length, true); ch.setUint32(24, raw.length, true); ch.setUint16(28, nb.length, true);
+      ch.setUint32(42, offset, true);
+      central.push(new Uint8Array(ch.buffer), nb);
+      offset += 30 + nb.length + comp.length;
+    }
+    const cdSize = central.reduce((s, a) => s + a.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, order.length, true); end.setUint16(10, order.length, true);
+    end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+    const all = [...parts, ...central, new Uint8Array(end.buffer)];
+    const total = all.reduce((s, a) => s + a.length, 0);
+    const out = new Uint8Array(total);
+    let q = 0;
+    for (const a of all) { out.set(a, q); q += a.length; }
+    return out;
+  }
+
+  /* ----------------------------- XLSX helpers ----------------------------- */
+  const td = new TextDecoder(), te = new TextEncoder();
+  const unesc = (s) => s.replace(/&(lt|gt|amp|quot|apos|#\d+|#x[0-9a-fA-F]+);/g, (m, e) =>
+    e === 'lt' ? '<' : e === 'gt' ? '>' : e === 'amp' ? '&' : e === 'quot' ? '"' : e === 'apos' ? "'" :
+      e[1] === 'x' ? String.fromCodePoint(parseInt(e.slice(2), 16)) : String.fromCodePoint(parseInt(e.slice(1), 10)));
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\r/g, '&#13;');
+  const colNum = (c) => { let n = 0; for (const ch of c) n = n * 26 + ch.charCodeAt(0) - 64; return n; };
+  const colLet = (n) => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  class Book {
+    constructor(files, fileName) {
+      this.files = files; this.fileName = fileName || '';
+      const wb = this.text('xl/workbook.xml');
+      const rels = this.text('xl/_rels/workbook.xml.rels');
+      this.sheets = [];
+      const re = /<sheet\b([^>]*?)\/?>/g; let m;
+      while ((m = re.exec(wb))) {
+        const a = m[1];
+        const name = unesc((a.match(/\bname="([^"]*)"/) || [])[1] || '');
+        const rid = (a.match(/\br:id="([^"]*)"/) || [])[1];
+        const rel = rels.match(new RegExp('<Relationship\\b[^>]*\\bId="' + rid + '"[^>]*>'));
+        let target = (rel[0].match(/Target="([^"]*)"/) || [])[1];
+        target = target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '');
+        this.sheets.push({ name, path: target, hidden: /state="(hidden|veryHidden)"/.test(a) });
+      }
+      this.sst = [];
+      if (files.has('xl/sharedStrings.xml')) {
+        const s = this.text('xl/sharedStrings.xml');
+        const sre = /<si>([\s\S]*?)<\/si>/g; let x;
+        while ((x = sre.exec(s))) {
+          let t = ''; const tre = /<t\b[^>]*>([\s\S]*?)<\/t>|<t\b[^>]*\/>/g; let y;
+          const body = x[1].replace(/<rPh\b[\s\S]*?<\/rPh>/g, '');
+          while ((y = tre.exec(body))) t += y[1] ? unesc(y[1]) : '';
+          this.sst.push(t);
+        }
+      }
+    }
+    text(p) { return td.decode(this.files.get(p)); }
+    setText(p, s) { this.files.set(p, te.encode(s)); }
+    sheet(name) { return this.sheets.find((s) => s.name === name); }
+    find(re) { return this.sheets.find((s) => re.test(s.name.trim())); }
+    /** parse a sheet → Map ref → {t, v (display/raw), raw, f, s, col, row} */
+    cells(name) {
+      const sh = typeof name === 'string' ? this.sheet(name) : name;
+      const xml = this.text(sh.path);
+      const map = new Map();
+      const re = /<c r="([A-Z]+)(\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g; let m;
+      while ((m = re.exec(xml))) {
+        const attrs = m[3], inner = m[4] || '';
+        const t = (attrs.match(/\bt="([^"]*)"/) || [])[1] || 'n';
+        const s = (attrs.match(/\bs="([^"]*)"/) || [])[1];
+        const fm = inner.match(/<f\b[^>]*>([\s\S]*?)<\/f>/);
+        const fself = /<f\b[^>]*\/>/.test(inner);
+        const vm = inner.match(/<v>([\s\S]*?)<\/v>/);
+        let v = null, raw = vm ? vm[1] : null;
+        if (t === 's' && raw != null) v = this.sst[+raw];
+        else if (t === 'inlineStr') { const im = inner.match(/<is>([\s\S]*?)<\/is>/); v = im ? [...im[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((z) => unesc(z[1])).join('') : ''; }
+        else if (t === 'str' || t === 'e') v = raw != null ? unesc(raw) : null;
+        else if (t === 'b') v = raw === '1';
+        else v = raw != null ? Number(raw) : null;
+        map.set(m[1] + m[2], { col: m[1], row: +m[2], t, s, v, raw, f: fm ? unesc(fm[1]) : (fself ? '' : null) });
+      }
+      return map;
+    }
+  }
+
+  /* ----------------------------- Detail sheet model ----------------------------- */
+  const TOTAL_HDR = 'Total Invoice Before Vat';
+  const CC_HDRS = ['Cost Center', 'Cost Center 1', 'Cost Center 2', 'Cost Center 3', 'Cost Center 4'];
+  const MON = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+
+  /** read a detail sheet into a plain table */
+  function readDetail(book, sheetName) {
+    const sh = sheetName ? book.sheet(sheetName) : book.sheets.find((s) => !s.hidden) || book.sheets[0];
+    const cells = book.cells(sh);
+    let hdr = null;
+    for (let r = 1; r < 30 && !hdr; r++) { const c = cells.get('A' + r); if (c && String(c.v).trim() === 'No.') hdr = r; }
+    if (!hdr) throw new Error(`ไม่พบแถวหัวตาราง (ช่อง A = "No.") ในชีท ${sh.name}`);
+    const headers = new Map(); // colLetter -> header
+    const cols = {}; // header -> first col letter
+    for (const [, c] of cells) {
+      if (c.row !== hdr || c.v == null || c.v === '') continue;
+      headers.set(c.col, String(c.v).trim());
+    }
+    const sortedHdr = [...headers.entries()].sort((a, b) => colNum(a[0]) - colNum(b[0]));
+    for (const [col, h] of sortedHdr) { if (!(h in cols)) cols[h] = col; if (h === TOTAL_HDR) break; }
+    const rowsMap = new Map();
+    for (const [, c] of cells) {
+      if (c.row <= hdr) continue;
+      if (c.v == null || c.v === '') continue;
+      if (!rowsMap.has(c.row)) rowsMap.set(c.row, []);
+      rowsMap.get(c.row).push(c);
+    }
+    const rows = [...rowsMap.keys()].sort((a, b) => a - b).map((r) =>
+      rowsMap.get(r).sort((a, b) => colNum(a.col) - colNum(b.col)).map((c) => ({
+        col: c.col, kind: typeof c.v === 'number' ? 'n' : typeof c.v === 'boolean' ? 'b' : 's',
+        v: c.v, raw: c.t === 'n' || !c.t ? c.raw : null,
+      })));
+    const titles = [];
+    for (let r = 1; r <= 5; r++) { const c = cells.get('A' + r); titles.push(c && c.v != null ? String(c.v) : ''); }
+    const a3 = titles[2] || '';
+    const mm = a3.match(/([A-Za-z]{3})-(\d{4})/);
+    const month = mm && MON[mm[1]] ? { y: +mm[2], m: MON[mm[1]] } : null;
+    const headerList = sortedHdr.map(([c, h]) => c + ':' + h);
+    // value lookup helpers
+    const byCol = rows.map((cs) => { const o = {}; for (const c of cs) o[c.col] = c.v; return o; });
+    const values = {};
+    for (const h of CC_HDRS) if (cols[h]) {
+      const cnt = new Map();
+      for (const r of byCol) { const v = r[cols[h]]; if (v != null && v !== '') { const k = String(v).trim(); cnt.set(k, (cnt.get(k) || 0) + 1); } }
+      values[h] = cnt;
+    }
+    return { name: sh.name, hdr, sub: hdr - 1, cols, headerList, rows, byCol, titles, month, values, company: titles[1] || '' };
+  }
+
+  const mmyyOf = (m) => m ? String(m.m).padStart(2, '0') + String(m.y).slice(2) : null;
+  const monthLabel = (m) => m ? Object.keys(MON)[m.m - 1] + '-' + m.y : '-';
+
+  /* ----------------------------- write detail block into template sheet ----------------------------- */
+  function rowsOf(xml) {
+    const out = []; const re = /<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g; let m;
+    while ((m = re.exec(xml))) out.push({ start: m.index, end: m.index + m[0].length, attrs: m[1], inner: m[2] || '', r: +(m[1].match(/\br="(\d+)"/) || [])[1] });
+    return out;
+  }
+  function styleRowFrom(book, preferSheets) {
+    for (const sh of preferSheets) {
+      const xml = book.text(sh.path);
+      const r = rowsOf(xml).find((x) => x.r === 12 && /<c\b/.test(x.inner));
+      if (r) {
+        const styles = new Map(); const re = /<c r="([A-Z]+)12"([^>]*?)(?:\/>|>)/g; let m;
+        while ((m = re.exec(r.inner))) styles.set(m[1], (m[2].match(/\bs="(\d+)"/) || [])[1]);
+        return { attrs: r.attrs.replace(/\s*\br="\d+"/, ''), styles };
+      }
+    }
+    return { attrs: '', styles: new Map() };
+  }
+  function cellXml(ref, s, item) {
+    const sa = s != null ? ` s="${s}"` : '';
+    if (!item) return `<c r="${ref}"${sa}/>`;
+    if (item.kind === 'n') return `<c r="${ref}"${sa}><v>${item.raw != null ? item.raw : item.v}</v></c>`;
+    if (item.kind === 'b') return `<c r="${ref}"${sa} t="b"><v>${item.v ? 1 : 0}</v></c>`;
+    const str = String(item.v);
+    const sp = /^\s|\s$|\n/.test(str) ? ' xml:space="preserve"' : '';
+    return `<c r="${ref}"${sa} t="inlineStr"><is><t${sp}>${esc(str)}</t></is></c>`;
+  }
+  function setCellIn(rowInner, ref, newCell) {
+    const re = new RegExp('<c r="' + ref + '"[^>]*?(?:\\/>|>[\\s\\S]*?<\\/c>)');
+    if (re.test(rowInner)) return rowInner.replace(re, newCell);
+    const col = ref.match(/[A-Z]+/)[0];
+    const cs = [...rowInner.matchAll(/<c r="([A-Z]+)\d+"/g)];
+    const after = cs.find((c) => colNum(c[1]) > colNum(col));
+    return after ? rowInner.slice(0, after.index) + newCell + rowInner.slice(after.index) : rowInner + newCell;
+  }
+
+  /** replace data rows (≥ hdr+1) of a template detail sheet with `detail` (null = clear) */
+  function writeDetail(book, sheetName, detail, styleRow, clearTitles) {
+    const sh = book.sheet(sheetName);
+    let xml = book.text(sh.path);
+    const sd0 = xml.indexOf('<sheetData'), sd1 = xml.indexOf('</sheetData>');
+    const head = xml.slice(0, sd0), tail = xml.slice(sd1);
+    let sd = xml.slice(sd0, sd1);
+    const hdr = 11; // template layout
+    const n = detail ? detail.rows.length : 0;
+    const last = Math.max(hdr + n, hdr + 1);
+    const rws = rowsOf(sd);
+    let body = '';
+    for (const r of rws) {
+      if (r.r > hdr) continue;
+      let seg = sd.slice(r.start, r.end);
+      if (r.r >= 1 && r.r <= 5 && (detail || clearTitles)) {
+        const text = detail ? detail.titles[r.r - 1] : (r.r === 1 ? null : '');
+        if (text != null) {
+          let inner = r.inner;
+          for (const col of ['A', 'B', 'C', 'D', 'E']) {
+            const ex = inner.match(new RegExp('<c r="' + col + r.r + '"([^>]*?)(?:\\/>|>)'));
+            const s = ex ? (ex[1].match(/\bs="(\d+)"/) || [])[1] : null;
+            inner = setCellIn(inner, col + r.r, cellXml(col + r.r, s, text === '' ? null : { kind: 's', v: text }));
+          }
+          seg = `<row${r.attrs}>${inner}</row>`;
+        }
+      }
+      if (r.r === hdr - 1) {
+        seg = seg.replace(/(SUBTOTAL\(9,\$?[A-Z]+\$?)(\d+)(:\$?[A-Z]+\$?)(\d+)\)/g, (m0, a, r1, b) => `${a}${hdr + 1}${b}${last})`);
+      }
+      body += seg;
+    }
+    if (detail) {
+      detail.rows.forEach((cells, i) => {
+        const rn = hdr + 1 + i;
+        const byCol = new Map(cells.map((c) => [c.col, c]));
+        const allCols = new Set([...styleRow.styles.keys(), ...byCol.keys()]);
+        const ordered = [...allCols].sort((a, b) => colNum(a) - colNum(b));
+        let inner = '';
+        for (const col of ordered) inner += cellXml(col + rn, styleRow.styles.get(col), byCol.get(col));
+        body += `<row r="${rn}"${styleRow.attrs}>${inner}</row>`;
+      });
+    }
+    sd = sd.slice(0, sd.indexOf('>') + 1) + body;
+    let out = head + sd + tail;
+    out = out.replace(/<dimension ref="([A-Z]+\d+):([A-Z]+)\d+"\s*\/>/, (m0, a, c) => `<dimension ref="${a}:${c}${last}"/>`);
+    out = out.replace(/(<autoFilter ref="[A-Z]+\d+:[A-Z]+)(\d+)"/, (m0, a, r) => `${a}${+r > hdr ? last : r}"`);
+    book.setText(sh.path, out);
+    // defined name _FilterDatabase for this sheet
+    const idx = book.sheets.indexOf(sh);
+    let wb = book.text('xl/workbook.xml');
+    wb = wb.replace(new RegExp('(<definedName name="_xlnm._FilterDatabase" localSheetId="' + idx + '"[^>]*>[^<]*?\\$[A-Z]+\\$\\d+:\\$[A-Z]+\\$)(\\d+)'),
+      (m0, a, r) => a + (+r > hdr ? last : r));
+    book.setText('xl/workbook.xml', wb);
+  }
+
+  /* ----------------------------- Reconcile for GL ----------------------------- */
+  const FIXED = ['Position (Fixed)', 'Skill (Fixed)', 'Mobile (Fixed)', 'Gasoline (Fixed)', 'Car Allowance (Fixed)',
+    'Car Depreciation (Fixed)', 'Car Rental (Fixed)', 'Car Insurance (Fixed)', 'Housing (Fixed)', 'Upcountry / Risk (Fixed)',
+    'Living Cost (Fixed)', 'Allowance (Fixed)', 'Food (Fixed)', 'Shift (Fixed)', 'Laptop Allowance (Fixed)'];
+  const GL_MAP = {
+    '41120101': [['+', 'Service Fee']],
+    '41120102': [['+', 'SALARY'], ['+', 'Salary Adjust'], ['+', 'Wage Daily (Fixed)'], ['-', 'Leave Without Pay'], ['-', 'Late, Absence and Early Deduct']],
+    '41120103': [['+', 'SSO Employer']],
+    '41120105': [['+', 'Insurance Employer'], ['+', 'Insurance Employer (Adjust)']],
+    '41120106': [['+', 'Severance Pay']],
+    '41120107': FIXED.map((h) => ['+', h]),
+    '41120109': [['+', 'Total.OT']],
+    '41120110': [['+', 'Commission']],
+    '41120111': [['+', 'Bonus']],
+    '41120113': [['+', 'Diligent'], ['+', 'Diligent (SSO)'], ['+', 'Incentive']],
+    '41120116': [['+', 'Awards']],
+    '41120118': [['+', 'Travel (Fixed)']],
+    '41120121': [['+', 'Allowance Non-Fix (TAX)'], ['+', 'Allowance Non-Fix (N-TAX)']],
+  };
+  const q = (name) => "'" + name.replace(/'/g, "''") + "'!";
+
+  function putCell(xml, ref, kind, val) {
+    const col = ref.match(/[A-Z]+/)[0], row = +ref.slice(col.length);
+    let body, tattr = '';
+    if (kind === 'f') body = `<f>${esc(val)}</f>`;
+    else if (kind === 'n') body = `<v>${val}</v>`;
+    else { const sp = /^\s|\s$|\n/.test(val) ? ' xml:space="preserve"' : ''; body = `<is><t${sp}>${esc(val)}</t></is>`; tattr = ' t="inlineStr"'; }
+    const cre = new RegExp('<c r="' + ref + '"((?:\\s+[\\w:]+="[^"]*")*)\\s*(?:\\/>|>[\\s\\S]*?<\\/c>)');
+    const m = xml.match(cre);
+    if (m) {
+      const attrs = m[1].replace(/\s+t="[^"]*"/, '');
+      return xml.slice(0, m.index) + `<c r="${ref}"${attrs}${tattr}>${body}</c>` + xml.slice(m.index + m[0].length);
+    }
+    const newc = `<c r="${ref}"${tattr}>${body}</c>`;
+    const rre = new RegExp('<row r="' + row + '"([^>]*?)(\\/>|>([\\s\\S]*?)<\\/row>)');
+    const rm = xml.match(rre);
+    if (rm) {
+      let inner = rm[3] || '';
+      inner = setCellIn(inner, ref, newc);
+      const attrs = rm[1].replace(/\s+spans="[^"]*"/, '');
+      return xml.slice(0, rm.index) + `<row r="${row}"${attrs}>${inner}</row>` + xml.slice(rm.index + rm[0].length);
+    }
+    const rows = [...xml.matchAll(/<row r="(\d+)"/g)];
+    const nxt = rows.find((x) => +x[1] > row);
+    const pos = nxt ? nxt.index : xml.indexOf('</sheetData>');
+    return xml.slice(0, pos) + `<row r="${row}">${newc}</row>` + xml.slice(pos);
+  }
+
+  /** rebuild Reconcile-for-GL formulas. ADV / ACT are detail models of sheets 1 and 2 (their names = sheet names). */
+  function rebuildReconcile(book, ADV, ACT, log) {
+    const recSh = book.sheets.find((s) => /reconcile/i.test(s.name) && /gl/i.test(s.name));
+    if (!recSh) throw new Error('ไม่พบชีท Reconcile for GL');
+    const rec = book.cells(recSh);
+    const get = (col, r) => rec.get(col + r);
+    const txt = (col, r, d = 0) => {
+      const c = get(col, r); if (!c) return '';
+      if (c.v != null && c.v !== '') return String(c.v);
+      if (c.f && d < 10) { const m = c.f.trim().match(/^\+?\$?([A-Z]+)\$?(\d+)$/); if (m) return txt(m[1], +m[2], d + 1); }
+      return '';
+    };
+    let maxCol = 1, maxRow = 1;
+    for (const [, c] of rec) { maxCol = Math.max(maxCol, colNum(c.col)); if ((c.v != null && c.v !== '') || c.f) maxRow = Math.max(maxRow, c.row); }
+    // GL rows
+    const glRows = new Map(); let codeCol = null;
+    for (let r = 1; r < 40; r++) for (let c = 1; c < 8; c++) {
+      const v = txt(colLet(c), r).trim();
+      if (/^4112\d{4}$/.test(v)) { codeCol = codeCol || c; if (c === codeCol) { if (!glRows.has(v)) glRows.set(v, []); glRows.get(v).push(r); } }
+    }
+    if (!glRows.size) throw new Error('ไม่พบรหัส GL 4112xxxx ในหน้า Reconcile');
+    const allGl = [...glRows.values()].flat(); const firstGl = Math.min(...allGl), lastGl = Math.max(...allGl);
+    // pairs
+    let hdrRow = null;
+    for (let r = 1; r < firstGl; r++) for (let c = 1; c <= maxCol; c++) if (txt(colLet(c), r).trim().toLowerCase().startsWith('adv')) hdrRow = r;
+    const pairs = [];
+    if (hdrRow) for (let c = 1; c < maxCol; c++) {
+      const t1 = txt(colLet(c), hdrRow).trim().toLowerCase(), t2 = txt(colLet(c + 1), hdrRow).trim().toLowerCase();
+      if (t1.startsWith('adv') && t2.startsWith('actual')) {
+        let label = null, labRow = null, labCol = null;
+        for (let rr = hdrRow - 1; rr > 0 && !label; rr--) for (const cc of [c, c + 1]) {
+          const cell = get(colLet(cc), rr);
+          if (cell && !cell.f && cell.v != null && String(cell.v).trim() !== '') { label = String(cell.v).trim(); labRow = rr; labCol = colLet(cc); break; }
+        }
+        pairs.push({ a: colLet(c), b: colLet(c + 1), label, ref: label ? `$${labCol}$${labRow}` : null });
+      }
+    }
+    if (!pairs.length) throw new Error('หน้า Reconcile ไม่มีคู่คอลัมน์ Adv./Actual แยก Cost Center — ไฟล์รูปแบบนี้ยังไม่รองรับ');
+    const isTotal = (p) => p.label && p.label.toLowerCase() === 'total';
+    const labels = pairs.filter((p) => p.label && !isTotal(p)).map((p) => p.label);
+    const existingCc = (det, label) => {
+      const p = pairs.find((x) => x.label === label);
+      for (let r = firstGl; r <= lastGl; r++) for (const col of [p.a, p.b]) {
+        const c = get(col, r); if (!c || !c.f || !c.f.includes(det.name)) continue;
+        const m = c.f.match(new RegExp(reEsc(det.name) + "'?!\\$([A-Z]+):\\$[A-Z]+,[^,]*?\\$?[A-Z]+\\$?\\d"));
+        if (m) for (const h of CC_HDRS) if (det.cols[h] === m[1]) return h;
+      }
+      return null;
+    };
+    const FOUND = {}, MAIN = {}, SPECIAL = {};
+    for (const det of [ADV, ACT]) {
+      const hits = {}; const score = new Map();
+      for (const l of labels) {
+        hits[l] = {};
+        for (const h of CC_HDRS) { const n = det.values[h] ? det.values[h].get(l) || 0 : 0; hits[l][h] = n; if (n) score.set(h, (score.get(h) || 0) + 1); }
+      }
+      const main = [...score.entries()].sort((a, b) => b[1] - a[1])[0];
+      const mainCc = main ? main[0] : 'Cost Center 2';
+      const found = {};
+      for (const l of labels) {
+        if (hits[l][mainCc]) found[l] = mainCc;
+        else if (Object.values(hits[l]).some(Boolean)) found[l] = Object.entries(hits[l]).sort((a, b) => b[1] - a[1])[0][0];
+        else found[l] = existingCc(det, l) || mainCc;
+      }
+      FOUND[det.name] = found; MAIN[det.name] = mainCc;
+      SPECIAL[det.name] = Object.fromEntries(Object.entries(found).filter(([, h]) => h !== mainCc));
+      log.push(`${det.name}: รวมตามคอลัมน์ "${mainCc}"` + (Object.keys(SPECIAL[det.name]).length ? ` · กลุ่มพิเศษ ${JSON.stringify(SPECIAL[det.name])}` : ''));
+    }
+    const cond = (det, label, sheet) => {
+      const p = pairs.find((x) => x.label === label);
+      const col = det.cols[FOUND[det.name][label]];
+      const parts = [`${sheet}$${col}:$${col},${p.ref}`];
+      if (FOUND[det.name][label] === MAIN[det.name]) for (const [sl, sh] of Object.entries(SPECIAL[det.name])) {
+        const sp = pairs.find((x) => x.label === sl); const scol = det.cols[sh];
+        parts.push(`${sheet}$${scol}:$${scol},"<>"&${sp.ref}`);
+      }
+      return parts;
+    };
+    const sumExpr = (det, items, p) => {
+      const sheet = q(det.name); let out = '';
+      for (const [sign, h] of items) {
+        if (!det.cols[h]) continue;
+        const col = det.cols[h];
+        out += p.label == null ? `${sign}${sheet}${col}${det.sub}` : `${sign}SUMIFS(${sheet}$${col}:$${col},${cond(det, p.label, sheet).join(',')})`;
+      }
+      out = out.replace(/^\+/, '');
+      return out || '0';
+    };
+    const cellsOut = new Map();
+    for (const [code, rows] of glRows) {
+      const items = GL_MAP[code];
+      rows.forEach((r, i) => {
+        if (!items || i > 0) { log.push(`ข้าม GL ${code} แถว ${r} (${!items ? 'ไม่รู้จักรหัสนี้' : 'รหัสซ้ำ — คงสูตรเดิม'})`); return; }
+        for (const p of pairs) {
+          if (isTotal(p)) continue;
+          cellsOut.set(p.a + r, ['f', sumExpr(ADV, items, p)]);
+          cellsOut.set(p.b + r, ['f', sumExpr(ACT, items, p)]);
+        }
+      });
+    }
+    for (const [code, items] of Object.entries(GL_MAP)) {
+      const miss = items.filter(([, h]) => !ACT.cols[h]).map(([, h]) => h);
+      if (miss.length && glRows.has(code)) log.push(`เตือน GL ${code}: ไม่พบหัวคอลัมน์ ${miss.join(', ')}`);
+    }
+    // total & check row
+    let totalRow = null;
+    for (let r = lastGl + 1; r < lastGl + 6 && !totalRow; r++) { const c = get(pairs[0].a, r); if (c && c.f && /^SUM\(/i.test(c.f.trim())) totalRow = r; }
+    if (!totalRow) for (let r = lastGl + 1; r < lastGl + 6 && !totalRow; r++) if (get(pairs[0].a, r)) totalRow = r;
+    let chk = null;
+    for (const [, c] of rec) if (typeof c.v === 'string' && c.v.startsWith('Check vs Detail')) chk = c.row;
+    chk = chk || maxRow + 2;
+    let labelCol = colNum(pairs[0].a) - 1; if (labelCol === codeCol) labelCol = codeCol - 1;
+    cellsOut.set(colLet(labelCol) + chk, ['s', 'Check vs Detail (ต้อง = 0)']);
+    for (const p of pairs) for (const [det, col] of [[ADV, p.a], [ACT, p.b]]) {
+      const tc = det.cols[TOTAL_HDR], sheet = q(det.name);
+      const ref = (!p.label || isTotal(p)) ? `${sheet}${tc}${det.sub}` : `SUMIFS(${sheet}$${tc}:$${tc},${cond(det, p.label, sheet).join(',')})`;
+      cellsOut.set(col + chk, ['f', `${col}${totalRow}-${ref}`]);
+    }
+    // month labels (constant cells only)
+    const mmyy = mmyyOf(ACT.month);
+    if (mmyy) for (const [, c] of rec) {
+      if (c.f != null || typeof c.v !== 'string' || c.row > lastGl) continue;
+      const v = c.v;
+      const isMonthCell = (/^\d{4}$/.test(v.trim()) && c.col === 'A' && c.row >= firstGl) || /^\s*(Adv|Actual)[\s\S]*?\b\d{4}\s*$/.test(v);
+      if (!isMonthCell) continue;
+      const nv = v.replace(/\b(\d{4})(\s*)$/, mmyy + '$2');
+      if (nv !== v) cellsOut.set(c.col + c.row, ['s', nv]);
+    }
+    let xml = book.text(recSh.path);
+    for (const [ref, [k, v]] of cellsOut) xml = putCell(xml, ref, k, v);
+    xml = xml.replace(/<dimension ref="([A-Z]+\d+):([A-Z]+)(\d+)"\s*\/>/, (m0, a, c, r) => `<dimension ref="${a}:${c}${Math.max(+r, chk)}"/>`);
+    book.setText(recSh.path, xml);
+    log.push(`Reconcile: GL แถว ${firstGl}-${lastGl}, แถวรวม ${totalRow}, แถวเช็ก ${chk}, กลุ่ม ${pairs.map((p) => p.label || '(รวม)').join(' / ')}`);
+    return { pairs, glRows, totalRow, chk, isTotal, FOUND, MAIN, SPECIAL };
+  }
+
+  /** INVOICE RECONCILE start date (first constant date in col A) → 1st of the reconciled month */
+  function fixInvoiceDate(book, month, log) {
+    const sh = book.sheets.find((s) => s.name.trim().toUpperCase() === 'INVOICE RECONCILE');
+    if (!sh || !month) return;
+    const cells = book.cells(sh);
+    for (let r = 1; r < 15; r++) {
+      const c = cells.get('A' + r);
+      if (c && c.f == null && typeof c.v === 'number' && c.v > 30000 && c.v < 80000) {
+        const serial = Math.round((Date.UTC(month.y, month.m - 1, 1) - Date.UTC(1899, 11, 30)) / 86400000);
+        if (serial !== c.v) {
+          book.setText(sh.path, putCell(book.text(sh.path), 'A' + r, 'n', serial));
+          log.push(`INVOICE RECONCILE!A${r}: เปลี่ยนวันที่เป็น 1 ${monthLabel(month)}`);
+        }
+        return;
+      }
+    }
+  }
+
+  function finalizeBook(book) {
+    // drop cached values of every formula so Excel recalculates everything on open
+    const strip = /(<c r="[A-Z]+\d+"[^>]*?)(?: t="(?:str|e|n|b)")?([^>]*>)(<f[^>]*>[^<]*<\/f>|<f[^>]*\/>)<v>[^<]*<\/v>/g;
+    for (const sh of book.sheets) book.setText(sh.path, book.text(sh.path).replace(strip, '$1$2$3'));
+    let wb = book.text('xl/workbook.xml');
+    if (/<calcPr\b/.test(wb)) wb = wb.replace(/<calcPr\b([^>]*?)\/>/, (m0, a) => /fullCalcOnLoad/.test(a) ? m0 : `<calcPr${a} fullCalcOnLoad="1"/>`);
+    else wb = wb.replace('</workbook>', '<calcPr fullCalcOnLoad="1"/></workbook>');
+    book.setText('xl/workbook.xml', wb);
+    if (book.files.has('xl/calcChain.xml')) {
+      book.files.delete('xl/calcChain.xml');
+      book.setText('[Content_Types].xml', book.text('[Content_Types].xml').replace(/<Override PartName="\/xl\/calcChain.xml"[^>]*\/>/, ''));
+      book.setText('xl/_rels/workbook.xml.rels', book.text('xl/_rels/workbook.xml.rels').replace(/<Relationship [^>]*calcChain[^>]*\/>/, ''));
+    }
+  }
+
+  /* ----------------------------- numbers for the on-screen summary ----------------------------- */
+  function summarize(info, ADV, ACT) {
+    const num = (x) => (typeof x === 'number' ? x : 0);
+    const groupRows = (det, p) => {
+      if (!p.label || info.isTotal(p)) return det.byCol;
+      const ccCol = det.cols[info.FOUND[det.name][p.label]];
+      const lab = p.label.toLowerCase();
+      return det.byCol.filter((r) => {
+        if (String(r[ccCol] ?? '').trim().toLowerCase() !== lab) return false;
+        if (info.FOUND[det.name][p.label] === info.MAIN[det.name]) for (const [sl, sh] of Object.entries(info.SPECIAL[det.name])) {
+          if (String(r[det.cols[sh]] ?? '').trim().toLowerCase() === sl.toLowerCase()) return false;
+        }
+        return true;
+      });
+    };
+    const mapped = (det, rows) => {
+      let s = 0;
+      for (const [code, rs] of info.glRows) { const items = GL_MAP[code]; if (!items) continue; for (const r of rows) for (const [sign, h] of items) if (det.cols[h]) s += (sign === '-' ? -1 : 1) * num(r[det.cols[h]]); }
+      return s;
+    };
+    const out = [];
+    for (const p of info.pairs) {
+      if (info.isTotal(p) || !p.label) continue;
+      const ra = groupRows(ADV, p), rb = groupRows(ACT, p);
+      const ta = ra.reduce((s, r) => s + num(r[ADV.cols[TOTAL_HDR]]), 0), tb = rb.reduce((s, r) => s + num(r[ACT.cols[TOTAL_HDR]]), 0);
+      out.push({ label: p.label, adv: ta, act: tb, diff: tb - ta, chkA: mapped(ADV, ra) - ta, chkB: mapped(ACT, rb) - tb, nA: ra.length, nB: rb.length });
+    }
+    const tot = (det) => det.byCol.reduce((s, r) => s + num(r[det.cols[TOTAL_HDR]]), 0);
+    const unmatched = {};
+    for (const det of [ADV, ACT]) {
+      const seen = new Set();
+      for (const p of info.pairs) if (p.label && !info.isTotal(p)) for (const r of groupRows(det, p)) seen.add(r);
+      const mainCol = det.cols[info.MAIN[det.name]];
+      unmatched[det.name] = det.byCol.filter((r) => !seen.has(r)).map((r) => ({
+        name: r[det.cols['NAME']] || '', id: r[det.cols['Emp ID']] || r.C || '', cc: info.MAIN[det.name], val: r[mainCol] ?? '', total: num(r[det.cols[TOTAL_HDR]]) }));
+    }
+    return { groups: out, advTotal: tot(ADV), actTotal: tot(ACT), unmatched };
+  }
+
+  /* ----------------------------- main pipeline ----------------------------- */
+  async function loadBook(buf, name) { return new Book(await readZip(buf), name); }
+  function clone(book) { return new Book(new Map([...book.files].map(([k, v]) => [k, v.slice()])), book.fileName); }
+
+  function compareHeaders(a, b) {
+    const n = Math.max(a.headerList.length, b.headerList.length);
+    for (let i = 0; i < n; i++) if (a.headerList[i] !== b.headerList[i]) return `${a.headerList[i] || '(ไม่มี)'} ≠ ${b.headerList[i] || '(ไม่มี)'}`;
+    return null;
+  }
+
+  /**
+   * files: { advance: ArrayBuffer (Invoice Advance file sent at start of month),
+   *          actual: ArrayBuffer (system Detail actual),  next?: ArrayBuffer (system Detail advance next month) }
+   * names: { advance, actual, next }
+   */
+  async function buildOutputs(files, names = {}) {
+    const log = [], warn = [];
+    const tpl = await loadBook(files.advance, names.advance);
+    const s1 = tpl.find(/^1\.\s*INV\b/i), s2 = tpl.find(/^2\.\s*INV\b/i), s3 = tpl.find(/^3\.\s*INV\b/i);
+    if (!s1 || !s2 || !s3) throw new Error('ไฟล์ Invoice Advance ต้องมีชีท 1. INV / 2. INV / 3. INV');
+    const advThis = readDetail(tpl, s3.name);           // advance of this month (sheet 3 of last file)
+    if (!advThis.rows.length) throw new Error(`ชีท "${s3.name}" ในไฟล์ Invoice Advance ว่าง — ต้องเป็นไฟล์ที่ออก Advance ไปเมื่อต้นเดือน`);
+    const tplHdr = readDetail(tpl, s1.name);
+    const actBook = await loadBook(files.actual, names.actual);
+    const act = readDetail(actBook);
+    let next = null;
+    if (files.next) next = readDetail(await loadBook(files.next, names.next));
+    for (const [nm, d] of [['Actual', act], ['Advance เดือนถัดไป', next]]) {
+      if (!d) continue;
+      const diff = compareHeaders(tplHdr, d);
+      if (diff) throw new Error(`หัวคอลัมน์ไฟล์ ${nm} ไม่ตรงกับไฟล์ Invoice Advance (${diff}) — ระบบเปลี่ยน layout ต้องตรวจก่อน`);
+    }
+    if (advThis.month && act.month && (advThis.month.m !== act.month.m || advThis.month.y !== act.month.y))
+      warn.push(`เดือนไม่ตรงกัน: Advance ในชีท 3 = ${monthLabel(advThis.month)} แต่ไฟล์ Actual = ${monthLabel(act.month)}`);
+    if (next && act.month && next.month) {
+      const exp = act.month.m === 12 ? { y: act.month.y + 1, m: 1 } : { y: act.month.y, m: act.month.m + 1 };
+      if (next.month.m !== exp.m || next.month.y !== exp.y) warn.push(`ไฟล์ Advance เดือนถัดไปเป็น ${monthLabel(next.month)} (คาดว่า ${monthLabel(exp)})`);
+    }
+    const styleRow = styleRowFrom(tpl, [s3, s1, s2]);
+    // sheet models named as the target sheets (formulas reference these names)
+    const ADV = { ...advThis, name: s1.name }, ACT = { ...act, name: s2.name };
+
+    const build = (withNext) => {
+      const b = clone(tpl);
+      writeDetail(b, s1.name, advThis, styleRow);
+      writeDetail(b, s2.name, act, styleRow);
+      writeDetail(b, s3.name, withNext ? next : null, styleRow, !withNext);
+      const l = [];
+      const info = rebuildReconcile(b, ADV, ACT, l);
+      fixInvoiceDate(b, act.month, l);
+      finalizeBook(b);
+      return { b, info, l };
+    };
+    const A = build(false);
+    log.push(...A.l);
+    const summary = summarize(A.info, ADV, ACT);
+    for (const g of summary.groups) if (Math.abs(g.chkA) > 0.005 || Math.abs(g.chkB) > 0.005)
+      warn.push(`${g.label}: ยอดที่ map เข้า GL ไม่เท่ากับ Total Invoice (Adv ${g.chkA.toFixed(2)} / Actual ${g.chkB.toFixed(2)}) — มีคอลัมน์ใน Detail ที่ยังไม่ได้ผูก GL`);
+    for (const [det, nm] of [[ADV, 'Advance'], [ACT, 'Actual']]) for (const u of summary.unmatched[det.name] || [])
+      warn.push(`${nm}: ${u.name} (${u.id}) มี ${u.cc} = "${u.val}" ซึ่งไม่ตรงกับ Cost Center ใดบนหน้า Reconcile — ยอด ${u.total.toLocaleString('en-US', { minimumFractionDigits: 2 })} ไม่ถูกนับในชีท INVOICE รายร้าน (แก้ชื่อ Cost Center ใน Detail แล้วรันใหม่)`);
+
+    const client = (names.advance || '').replace(/\.xlsx$/i, '').replace(/\s*-\s*Invoice.*$/i, '').trim() || 'CLIENT';
+    const outputs = [{ name: `${client} - Invoice Advance ${mmyyOf(act.month) || ''} - Reconcile.xlsx`, data: await writeZip(A.b.files), kind: 'reconcile' }];
+    let nextTotal = null;
+    if (next) {
+      const B = build(true);
+      nextTotal = next.byCol.reduce((s, r) => s + (typeof r[next.cols[TOTAL_HDR]] === 'number' ? r[next.cols[TOTAL_HDR]] : 0), 0);
+      outputs.push({ name: `${client} - Invoice Advance ${mmyyOf(next.month) || ''}.xlsx`, data: await writeZip(B.b.files), kind: 'next' });
+    }
+    const adj = summary.actTotal - summary.advTotal;
+    return {
+      outputs, log, warn, summary,
+      meta: {
+        client, company: act.company.replace(/^COMPANY NAME:\s*/i, ''), advMonth: monthLabel(advThis.month), actMonth: monthLabel(act.month),
+        nextMonth: next ? monthLabel(next.month) : null, nAdv: advThis.rows.length, nAct: act.rows.length, nNext: next ? next.rows.length : null,
+        adjustment: adj, nextTotal, totalInvoice: next ? nextTotal + adj : null,
+      },
+    };
+  }
+
+  G.PRTRRecon = { readZip, writeZip, Book, readDetail, buildOutputs, colNum, colLet };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function () {
+  const R = window.PRTRRecon;
+  const files = { advance: null, actual: null, next: null };
+  const $ = (s) => document.querySelector(s);
+  const fmt = (n) => (n == null || isNaN(n)) ? '-' : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const signed = (n) => (n > 0.005 ? '+' : n < -0.005 ? '−' : '') + fmt(Math.abs(n));
+  const escH = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let urls = [];
+
+  function refresh() {
+    for (const k of Object.keys(files)) {
+      const el = document.getElementById('d-' + k), f = files[k];
+      el.classList.toggle('is-filled', !!f);
+      el.querySelector('[data-file]').innerHTML = f ? `${escH(f.name)}<small>${(f.size / 1024).toFixed(0)} KB · คลิกเพื่อเปลี่ยนไฟล์</small>` : 'คลิกหรือลากไฟล์มาวาง';
+    }
+    const ok = files.advance && files.actual;
+    $('#run').disabled = !ok;
+    $('#status').textContent = ok ? (files.next ? 'พร้อม — จะได้ 2 ไฟล์ (Reconcile + Invoice Advance เดือนใหม่)' : 'พร้อม — จะได้ไฟล์ Reconcile (เพิ่มไฟล์ 3 ถ้าต้องการไฟล์ Invoice Advance เดือนใหม่)') : 'ต้องมีไฟล์ 1 และ 2';
+  }
+  document.querySelectorAll('.drop').forEach((drop) => {
+    const input = drop.querySelector('input');
+    input.addEventListener('change', () => { if (input.files[0]) { files[input.dataset.slot] = input.files[0]; refresh(); } input.value = ''; });
+    ['dragenter', 'dragover'].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.classList.add('is-over'); }));
+    ['dragleave', 'drop'].forEach((e) => drop.addEventListener(e, () => drop.classList.remove('is-over')));
+    drop.addEventListener('drop', (ev) => { ev.preventDefault(); const f = ev.dataTransfer.files[0]; if (f) { files[input.dataset.slot] = f; refresh(); } });
+  });
+  $('#reset').addEventListener('click', () => { files.advance = files.actual = files.next = null; $('#result').classList.add('hidden'); $('#error').classList.add('hidden'); refresh(); });
+
+  $('#run').addEventListener('click', async () => {
+    const btn = $('#run'); btn.disabled = true; $('#status').textContent = 'กำลังประมวลผล…';
+    $('#error').classList.add('hidden'); $('#result').classList.add('hidden');
+    urls.forEach(URL.revokeObjectURL); urls = [];
+    try {
+      const buf = async (f) => f ? new Uint8Array(await f.arrayBuffer()) : null;
+      const res = await R.buildOutputs(
+        { advance: await buf(files.advance), actual: await buf(files.actual), next: await buf(files.next) },
+        { advance: files.advance.name, actual: files.actual.name, next: files.next && files.next.name });
+      render(res);
+      $('#status').textContent = 'เสร็จแล้ว';
+    } catch (e) {
+      console.error(e);
+      const el = $('#error'); el.innerHTML = `<div><strong>ประมวลผลไม่สำเร็จ</strong>${escH(e.message || e)}</div>`; el.classList.remove('hidden');
+      $('#status').textContent = '';
+    } finally { btn.disabled = !(files.advance && files.actual); }
+  });
+
+  function render(res) {
+    const m = res.meta, s = res.summary;
+    $('#resTitle').textContent = `ผลการ Reconcile ${m.actMonth}`;
+    $('#resSub').textContent = `${m.company || m.client} · Advance ${m.advMonth} (${m.nAdv} คน) เทียบ Actual ${m.actMonth} (${m.nAct} คน)` + (m.nextMonth ? ` · Advance ${m.nextMonth} (${m.nNext} คน)` : '');
+    const k = [
+      ['Adv. ' + m.advMonth, fmt(s.advTotal), 'Total Invoice Before Vat'],
+      ['Actual ' + m.actMonth, fmt(s.actTotal), 'Total Invoice Before Vat'],
+      ['Adjustment', signed(m.adjustment), 'Actual − Advance (ก่อน VAT)', true],
+      m.nextMonth ? ['Total Invoice ' + m.nextMonth, fmt(m.totalInvoice), `Advance ${fmt(m.nextTotal)} + Adjust · ก่อน VAT`] : ['Advance เดือนถัดไป', '-', 'ยังไม่ได้อัปโหลดไฟล์ 3'],
+    ];
+    $('#kpis').innerHTML = k.map(([l, v, n, key]) => `<div class="kpi"><div class="kpi__label">${escH(l)}</div><div class="kpi__value${key ? ' is-key' : ''}">${v}</div><div class="kpi__note">${escH(n)}</div></div>`).join('');
+    const okAll = !res.warn.length;
+    $('#warns').innerHTML = okAll
+      ? `<div class="alert alert--ok"><div><strong>✓ ยอดทุก Cost Center = Detail</strong>รายการทุกคอลัมน์ใน Detail ถูกผูกเข้า GL ครบ</div></div>`
+      : `<div class="alert alert--warn"><div><strong>⚠ ต้องตรวจ ${res.warn.length} เรื่อง</strong><ul>${res.warn.map((w) => `<li>${escH(w)}</li>`).join('')}</ul></div></div>`;
+    $('#rows').innerHTML = s.groups.map((g) => {
+      const ok = Math.abs(g.chkA) < 0.005 && Math.abs(g.chkB) < 0.005;
+      const cls = g.diff > 0.005 ? 'pos' : g.diff < -0.005 ? 'neg' : '';
+      return `<tr><td>${escH(g.label)}</td><td class="num">${g.nA} / ${g.nB}</td><td class="num">${fmt(g.adv)}</td><td class="num">${fmt(g.act)}</td><td class="num ${cls}">${signed(g.diff)}</td><td>${ok ? '<span class="pill pill--ok">✓ ตรง</span>' : '<span class="pill pill--bad">✕ ไม่ตรง</span>'}</td></tr>`;
+    }).join('');
+    const sa = s.groups.reduce((a, g) => a + g.adv, 0), sb = s.groups.reduce((a, g) => a + g.act, 0);
+    $('#foot').innerHTML = `<tr><td>รวม</td><td></td><td class="num">${fmt(sa)}</td><td class="num">${fmt(sb)}</td><td class="num">${signed(sb - sa)}</td><td></td></tr>`;
+    const desc = { reconcile: 'ชีท 1 = Advance, ชีท 2 = Actual, ชีท 3 ว่าง · หน้า Reconcile for GL ทำสูตรใหม่', next: 'เหมือนไฟล์ Reconcile + ชีท 3 = Advance เดือนถัดไป (ไฟล์ออก Invoice Advance ต้นเดือน)' };
+    $('#downloads').innerHTML = '';
+    for (const o of res.outputs) {
+      const url = URL.createObjectURL(new Blob([o.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); urls.push(url);
+      const row = document.createElement('div'); row.className = 'dl';
+      row.innerHTML = `<div><div class="dl__name">${escH(o.name)}</div><div class="dl__desc">${escH(desc[o.kind])}</div></div><a class="btn btn--secondary" href="${url}" download="${escH(o.name)}">⬇ Download</a>`;
+      $('#downloads').appendChild(row);
+    }
+    $('#log').textContent = res.log.join('\n');
+    $('#result').classList.remove('hidden');
+    $('#result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  refresh();
+})();
+</script>
+</body>
+</html>
