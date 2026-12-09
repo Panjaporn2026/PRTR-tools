@@ -178,7 +178,7 @@ body.loop-mode #dlCard{display:none !important;}
         <h2>🔁 ขั้นที่ 2: CSV LOW accrued EXP -02</h2>
         <div class="loop-steps">ใช้บรรทัดเดียวกับฟอร์มด้านบน (Project + Detail + ยอด E–AD) · Code company หาจากไฟล์ BP ด้วยชื่อในช่อง Company name · LineMemo = Accrued Income_MMYY · รวม block ตาม Project + Code company แบบเดียวกับแท็บ 2</div>
         <div class="ubox" id="bpBox" style="min-height:80px">
-          <label><span class="uico">🏢</span><span class="utitle">ไฟล์ BP (BP Code / BP Name)</span><span class="udesc">ไฟล์ BP หรือไฟล์ ★★ Detail reconcile (ชีต BP Code) — อ่านในเบราว์เซอร์นี้เท่านั้น</span><span class="ufname" id="bpName"></span>
+          <label><span class="uico">🏢</span><span class="utitle">ไฟล์ BP (BP Code / BP Name) — อัพโหลดครั้งเดียว</span><span class="udesc">ไฟล์ BP หรือไฟล์ ★★ Detail reconcile (ชีต BP Code) · เบราว์เซอร์จำชื่อบริษัท + BP Code ไว้ในเครื่องนี้ ไม่ได้ส่งขึ้นเว็บ · อัพโหลดใหม่เมื่อมีลูกค้าใหม่</span><span class="ufname" id="bpName"></span>
             <input type="file" id="bpFile" accept=".xlsx,.xlsm" onchange="onBpFile(this)">
           </label>
         </div>
@@ -967,8 +967,16 @@ function renderDl(){if(window.renderLoop)renderLoop();var card=document.getEleme
 
 // ── Download ─────────────────────────────────
 // ── แท็บ 0: ครบ loop — ฟอร์ม (ขั้นที่ 1) + CSV LOW accrued EXP -02 (ขั้นที่ 2) จากบรรทัดชุดเดียวกัน ──
-var LOOP={bp:null,over:{},mem:{}};
+var LOOP={bp:null,bpInfo:null,over:{},mem:{}};
 try{LOOP.mem=JSON.parse(localStorage.getItem('accruedLoopBP')||'{}')||{};}catch(e){LOOP.mem={};}
+// รายการ BP ที่อัพโหลดครั้งล่าสุด (เฉพาะชื่อบริษัท + BP Code) จำไว้ในเบราว์เซอร์เครื่องนี้ — ไม่ได้อยู่บนเว็บ
+try{var _bl=JSON.parse(localStorage.getItem('accruedLoopBPList')||'null');if(_bl&&_bl.map){LOOP.bp=_bl.map;LOOP.bpInfo={name:_bl.name,date:_bl.date,n:Object.keys(_bl.map).length};}}catch(e){}
+function clearBpList(){try{localStorage.removeItem('accruedLoopBPList');}catch(e){}LOOP.bp=null;LOOP.bpInfo=null;
+  document.getElementById('bpName').textContent='';document.getElementById('bpBox').classList.remove('has-file');showBpInfo();renderLoop();}
+function showBpInfo(){var i=LOOP.bpInfo;
+  if(!i){loopMsg('','');return;}
+  var b=document.getElementById('bpMsg');b.className='msg ok';b.style.display='block';
+  b.innerHTML='✅ ใช้รายการ BP ที่จำไว้ในเบราว์เซอร์นี้: <b>'+esc(i.name)+'</b> ('+i.n+' บริษัท, อัพโหลดเมื่อ '+esc(i.date)+') — ไม่ต้องอัพโหลดซ้ำ อัพโหลดไฟล์ใหม่เมื่อมีลูกค้าใหม่ · <a href="#" onclick="clearBpList();return false;">ล้างรายการ BP</a>';}
 function bpKey(s){return String(s||'').toLowerCase().replace(/\s+/g,' ').trim();}
 function saveBpMem(){try{localStorage.setItem('accruedLoopBP',JSON.stringify(LOOP.mem));}catch(e){}}
 function loopMsg(t,kind){var b=document.getElementById('bpMsg');b.className='msg '+(kind||'ok');b.style.display=t?'block':'none';b.textContent=t||'';}
@@ -985,16 +993,19 @@ async function onBpFile(input){
       var active=cS<0||!row[cS]||/^active$/i.test(String(row[cS]).trim());
       if(!map[k]||(active&&!map[k].active)){if(!map[k])n++;map[k]={code:code,active:active};}}
     LOOP.bp={};Object.keys(map).forEach(function(k){LOOP.bp[k]=map[k].code;});
+    var d=new Date(),date=d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear();
+    LOOP.bpInfo={name:f.name,date:date,n:n};
+    try{localStorage.setItem('accruedLoopBPList',JSON.stringify({name:f.name,date:date,map:LOOP.bp}));}catch(e){}
     document.getElementById('bpName').textContent=f.name;document.getElementById('bpBox').classList.add('has-file');
-    loopMsg('✅ อ่านไฟล์ BP แล้ว — '+n+' บริษัท','ok');
+    showBpInfo();
   }catch(e){loopMsg('❌ อ่านไฟล์ BP ไม่ได้: '+e.message,'err');}
   renderLoop();
 }
 function loopCode(company){var k=bpKey(company);
   if(LOOP.over[k]!==undefined)return{code:LOOP.over[k],src:LOOP.over[k]?'กรอกเอง':'—'};
-  if(LOOP.bp&&LOOP.bp[k])return{code:LOOP.bp[k],src:'ไฟล์ BP'};
+  if(LOOP.bp&&LOOP.bp[k])return{code:LOOP.bp[k],src:'รายการ BP'};
   if(LOOP.mem[k])return{code:LOOP.mem[k],src:'จำไว้จากครั้งก่อน'};
-  return{code:'',src:LOOP.bp?'❌ ไม่พบในไฟล์ BP':'รออัพโหลดไฟล์ BP'};}
+  return{code:'',src:LOOP.bp?'❌ ไม่พบในรายการ BP — กรอกเอง หรืออัพโหลดไฟล์ BP ใหม่':'รออัพโหลดไฟล์ BP (ครั้งแรกครั้งเดียว)'};}
 function onLoopCode(el){var k=el.dataset.k,v=el.value.trim();LOOP.over[k]=v;if(v){LOOP.mem[k]=v;saveBpMem();}renderLoop();}
 function loopMonthDefault(){var M={jan:'01',feb:'02',mar:'03',apr:'04',may:'05',jun:'06',jul:'07',aug:'08',sep:'09',oct:'10',nov:'11',dec:'12'};
   return files.map(function(f){var m=String(f.period||'').match(/([a-z]+)[\-\s]+(\d{4})/i);return m&&M[m[1].toLowerCase().slice(0,3)]?m[2]+'-'+M[m[1].toLowerCase().slice(0,3)]:'';}).filter(Boolean).sort().pop()||'';}
@@ -1008,6 +1019,7 @@ function loopData(){
 function renderLoop(){
   var card=document.getElementById('loopCard');if(!card)return;
   card.classList.toggle('on',files.length>0);if(!files.length||!window.LowCSV)return;
+  if(LOOP.bpInfo&&document.getElementById('bpMsg').style.display!=='block')showBpInfo();
   var d=loopData(),seen={},comps=[];d.rows.forEach(function(r){var k=bpKey(r.company);if(!seen[k]){seen[k]=1;comps.push(r.company);}});
   document.getElementById('loopCodes').innerHTML=comps.map(function(c){var x=loopCode(c),k=esc(bpKey(c)).replace(/"/g,'&quot;');
     return'<tr><td>'+esc(c)+'</td><td><input type="text" data-k="'+k+'" value="'+esc(x.code).replace(/"/g,'&quot;')+'" placeholder="BP Code" onchange="onLoopCode(this)"></td><td>'+esc(x.src)+'</td></tr>';}).join('');
