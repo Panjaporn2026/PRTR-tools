@@ -44,10 +44,12 @@
   // ══════════ โหมด Detail ══════════
   var S = { tpl: null, det: null, key: '', profile: null, old: [], oldSel: {}, oldPO: {}, built: null };
 
-  async function useTpl(buf, name, isUser) {
+  async function useTpl(buf, name, isUser, reload) {
     var t = await readDTWTemplate(buf, name, { remember: isUser });
-    if (!isUser && S.tpl && S.tpl.isUser) return;        // ผู้ใช้อัปโหลดเองระหว่างโหลดแม่แบบ -> ใช้ของผู้ใช้
-    t.isUser = isUser; S.tpl = t;
+    if (!isUser && !reload && S.tpl && S.tpl.isUser) return;        // ผู้ใช้อัปโหลดเองระหว่างโหลดแม่แบบ -> ใช้ของผู้ใช้
+    t.isUser = reload && S.tpl ? S.tpl.isUser : isUser; S.tpl = t;
+    if (isUser || !S.tplBuf || !S.tpl.isUser) { S.tplBuf = buf; S.tplName = name; }
+    isUser = t.isUser;
     var d = S.tpl.d, cards = Object.keys(d.cards);
     var memNote = '<div style="font-size:12px;color:#666;margin-top:4px">' + h(dmStatusText()) + ' <a href="#" onclick="clearDtwMemory();return false" style="color:#999">ล้างข้อมูลที่จำไว้</a></div>';
     status($('dTplStatus'), (isUser ? '✅ ' + h(name) + ' — ใบในไฟล์ ' + S.tpl.fileHeads + ' ใบ' : '✅ ใช้แม่แบบในเว็บ + ข้อมูลลูกค้าที่จำไว้ (อัปโหลดไฟล์ DTW เดือนก่อนแทนได้ ไม่บังคับ)') +
@@ -61,7 +63,13 @@
     var f = files[0]; if (!f) return;
     try {
       status($('dTplStatus'), '⏳ กำลังอ่าน...', '');
-      await useTpl(await ab(f), f.name, true);
+      var buf = await ab(f), bp = dmTryRememberBP(buf, f.name);
+      if (bp) {
+        if (S.tplBuf) await useTpl(S.tplBuf, S.tplName, false, true); else await useTpl(await dmFetchTemplate(), '', false, true);
+        $('dTplStatus').insertAdjacentHTML('afterbegin', '<div>' + bp.note + '</div>');
+        return;
+      }
+      await useTpl(buf, f.name, true);
     } catch (e) { S.tpl = null; status($('dTplStatus'), '❌ ' + h(e.message), 'ms-err'); }
   });
   (async function () {   // แม่แบบในเว็บ + ข้อมูลลูกค้าที่จำไว้ -- โหลดอัตโนมัติ
@@ -97,7 +105,22 @@
     S.key = customerKey();
     var d = S.tpl.d, saved = loadProfile(S.key) || {};
     var p = { cardCodes: saved.cardCodes || {}, groups: saved.groups || [], seriesVat: saved.seriesVat || d.seriesVat || '', seriesMemo: saved.seriesMemo || d.seriesMemo || '', memoAccount: saved.memoAccount || d.memoAccount || '' };
-    ccList().forEach(function (cc) { if (!p.cardCodes[cc]) p.cardCodes[cc] = dbGuessCard(cc, d.cards); });
+    ccList().forEach(function (cc) {
+      if (p.cardCodes[cc] && !d.cards[p.cardCodes[cc]]) { var b0 = dmBPFind(p.cardCodes[cc]) || (dmProjMapRows() || []).filter(function (r) { return r[1] === p.cardCodes[cc]; }).map(function (r) { return dmProjToBP({ code: r[1], name: r[2], taxId: r[3], address: r[4] }); })[0]; if (b0) d.cards[b0['BP Code']] = dbCardFromBP(b0, S.tpl); }
+      if (!p.cardCodes[cc] && String(cc || "").trim()) {   // ไฟล์ Project -> BP: BP ของโปรเจคที่คนใน Cost Center นี้สังกัด แล้วเทียบชื่อบริษัทกับ Cost Center
+        var pm = projCandidates(cc), pk = pm.length === 1 ? pm[0] : null, ncc = dbNormName(cc);
+        if (!pk && pm.length > 1 && ncc) {
+          var eq = pm.filter(function (x) { return dbNormName(x.name) === ncc; });
+          if (eq.length !== 1) eq = pm.filter(function (x) { var n = dbNormName(x.name); return n.indexOf(ncc) >= 0 || ncc.indexOf(n) >= 0; });
+          if (eq.length === 1) pk = eq[0];
+        }
+        if (!pk && pm.length > 1) { var inMem = pm.filter(function (x) { return d.cards[x.code] && !d.cards[x.code].fromBP; }); if (inMem.length === 1) pk = inMem[0]; }
+        pm.forEach(function (x) { if (!d.cards[x.code]) d.cards[x.code] = dbCardFromBP(dmProjToBP(x), S.tpl); });
+        if (pk) p.cardCodes[cc] = pk.code;
+      }
+      if (!p.cardCodes[cc]) p.cardCodes[cc] = dbGuessCard(cc, d.cards);
+      if (!p.cardCodes[cc]) { var b = dmBPFind(cc); if (b) { d.cards[b['BP Code']] = d.cards[b['BP Code']] || dbCardFromBP(b, S.tpl); p.cardCodes[cc] = b['BP Code']; } }
+    });
     S.profile = p;
     $('dProfileNote').innerHTML = 'Profile <b>' + h(S.key) + '</b> ' + (saved.updated ? '(ใช้ค่าที่จำไว้เมื่อ ' + h(saved.updated.slice(0, 10)) + ')' : '(ครั้งแรก — ตรวจ CardCode และกลุ่มพิเศษให้ถูกก่อน)') + ' · จำไว้ในเบราว์เซอร์นี้เท่านั้น';
     var mo = S.det.month || nextMonth(d.lastBookM);
@@ -108,6 +131,16 @@
     $('dPreview').innerHTML = '';
   }
   function nextMonth(mmyy) { var m = /^(\d{2})(\d{2})$/.exec(mmyy || ''); if (!m) return null; var mo = +m[1] + 1, y = 2000 + +m[2]; if (mo > 12) { mo = 1; y++; } return { m: mo, y: y }; }
+  // BP ที่เป็นไปได้ของ Cost Center นี้ จากไฟล์ Project -> BP (ตาม Project ของคนใน Cost Center นั้น + ชื่อ Cost Center เอง)
+  function projCandidates(cc) {
+    if (typeof dmProjFind !== 'function') return [];
+    var all = S.det.people.concat.apply(S.det.people, S.old.map(function (o) { return o.det.people; }));
+    var keys = {}, out = [], seen = {};
+    all.forEach(function (x) { if (x.costCenter === cc && x.project) keys[String(x.project).trim().toUpperCase()] = 1; });
+    keys[String(cc || '').trim().toUpperCase()] = 1;
+    Object.keys(keys).forEach(function (k) { dmProjFind(k).forEach(function (x) { if (!seen[x.code]) { seen[x.code] = 1; out.push(x); } }); });
+    return out;
+  }
   function ccList() {
     var all = S.det.people.concat.apply(S.det.people, S.old.map(function (o) { return o.det.people; }));
     var seen = {}, out = [];

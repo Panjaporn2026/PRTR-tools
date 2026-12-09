@@ -41,8 +41,10 @@ function dbReadHL(xml, sst) {
   var first = cols.length ? cols[0].L : 'A';
   var data = model.rows.filter(function (r) { return r.rowNum >= 4 && getCellValue(r.cellsByCol[first], sst) != null && String(getCellValue(r.cellsByCol[first], sst)).trim() !== ''; })
     .map(function (r) { var vals = {}; cols.forEach(function (c) { var v = getCellValue(r.cellsByCol[c.L], sst); vals[c.field] = v == null ? '' : v; }); return { rowNum: r.rowNum, vals: vals }; });
+  var r4 = byRow[4], sampleVals = {};
+  if (r4) cols.forEach(function (c) { var v = getCellValue(r4.cellsByCol[c.L], sst); if (v != null && String(v) !== '') sampleVals[c.field] = v; });
   var hdrText = [1, 2].map(function (n) { var row = byRow[n] || { cellsByCol: {} }; return cols.map(function (c) { var v = getCellValue(row.cellsByCol[c.L], sst); return v == null ? '' : String(v); }); });
-  return { model: model, cols: cols, letterOf: letterOf, data: data, hdrText: hdrText, sample: byRow[4] || data.length && byRow[data[0].rowNum] || null };
+  return { model: model, cols: cols, letterOf: letterOf, data: data, hdrText: hdrText, sampleVals: sampleVals, sample: byRow[4] || data.length && byRow[data[0].rowNum] || null };
 }
 
 async function readDTWTemplate(buf, fileName, opts) {
@@ -59,7 +61,7 @@ async function readDTWTemplate(buf, fileName, opts) {
   }
   ['DocNum', 'DocDate', 'CardCode', 'NumAtCard', 'DocTotal', 'Series'].forEach(function (f) { if (!head.letterOf[f]) throw new Error('ชีต Head ไม่มีคอลัมน์ ' + f); });
   ['ParentKey', 'LineNum', 'Price', 'AccountCode'].forEach(function (f) { if (!line.letterOf[f]) throw new Error('ชีต Line ไม่มีคอลัมน์ ' + f); });
-  if (!head.data.length) throw new Error('ยังไม่มีข้อมูลลูกค้าให้คัดค่า (CardCode/TaxID/ที่อยู่/ธนาคาร) — อัปโหลดไฟล์ DTW ที่กรอกแล้วของลูกค้านี้สักเดือน (ครั้งเดียว ระบบจะจำไว้ในเบราว์เซอร์)');
+  if (!head.data.length && !(typeof dmHasBP === 'function' && (dmHasBP() || dmProjMapRows()))) throw new Error('ยังไม่มีข้อมูลลูกค้าให้คัดค่า (CardCode/TaxID/ที่อยู่/ธนาคาร) — อัปโหลดไฟล์ DTW ที่กรอกแล้วของลูกค้านี้สักเดือน (ครั้งเดียว ระบบจะจำไว้ในเบราว์เซอร์)');
   var tpl = { fileName: fileName, wb: wb, sst: sst, head: head, line: line, fileHeads: fileHeads, remembered: remembered };
   tpl.d = dbDerive(tpl);
   return tpl;
@@ -93,6 +95,23 @@ function dbDerive(tpl) {
 }
 
 // เดาว่า Cost Center ใน Detail คือ CardCode ไหน (ชื่อลูกค้าในใบเดือนก่อน) — ผู้ใช้แก้ได้ แล้วจำไว้ในเบราว์เซอร์
+// สร้างข้อมูลลูกค้าจากไฟล์ BP (ใช้เมื่อไม่มีใบของ CardCode นี้ใน DTW เดือนก่อน / ที่จำไว้)
+// ค่าคงที่ (ธนาคาร, DocType ฯลฯ) มาจากแถวตัวอย่างของ template เท่านั้น -- ไม่คัดจากลูกค้ารายอื่น
+function dbCardFromBP(bp, tpl) {
+  var d = tpl.d, consts = {}, KEEP = ['DocType', 'DocCurrency', 'DocRate', 'DocObjectCode', 'U_Bank', 'U_BankName', 'U_BankBranch', 'U_AccType', 'U_Swift', 'U_BP_Brch', 'U_Brch', 'U_KN_ETAX_Export', 'U_KN_SEND_TO_RD', 'U_KN_Country'];
+  var src = Object.assign({}, (tpl.head.data[0] && tpl.head.data[0].vals) || {}, tpl.head.sampleVals || {});
+  KEEP.forEach(function (k) { if (src[k] != null) consts[k] = src[k]; });
+  var zip = bp.Zip || ((/(\d{5})\D*$/.exec(bp.Address || '') || [])[1]) || '';
+  var head = Object.assign(consts, {
+    CardCode: bp['BP Code'], CardName: bp['BP Name'], FederalTaxID: bp['Tax ID'], PayToCode: bp.PayToCode || 'Head Office',
+    Address: bp.Address, U_Address: bp.Address, U_KN_ZipCode: zip, PaymentGroupCode: bp.GroupNum || '', U_Telephone: bp.Phone || '',
+    U_Contact: '', U_Email2: d.email2 || "PRTR Group Public Company Limited's outsourcing service fee as follows:\r\nMonth: X."
+  });
+  var cd = /(\d+)\s*days?/i.exec(bp['Payment due'] || '');
+  var line = d.vatLine || tpl.line.sampleVals || {};
+  return { code: bp['BP Code'], name: bp['BP Name'], vat: head, memo: null, vatLine: line, memoLine: d.memoLine || null, creditDays: cd ? +cd[1] : null, fromBP: true, paymentDue: bp['Payment due'] || '' };
+}
+
 function dbGuessCard(costCenter, cards) {
   var n = dbNormName(costCenter); if (!n) return '';
   var hit = Object.keys(cards).filter(function (k) { return dbNormName(cards[k].name) === n; });
@@ -169,13 +188,15 @@ function buildDetailDTWRows(invoices, tpl, settings) {
     var taxDate = settings.taxDate === 'book' ? dbMonthEnd(bookM.m, bookM.y) : docDate;
     var mmyy = dbMMYY(bookM), monthText = DB_MONTH_EN[bookM.m - 1] + ' ' + bookM.y;
     var card = d.cards[inv.cardCode];
-    if (!card) { warnings.push('CardCode ' + inv.cardCode + ' ไม่มีในไฟล์ DTW เดือนก่อน — ไม่มีที่ให้คัด TaxID/ที่อยู่/ธนาคาร (ใบ ' + inv.ref + ')'); }
+    if (!card && typeof dmBPFind === 'function') { var bpr = dmBPFind(inv.cardCode); if (bpr) card = d.cards[inv.cardCode] = dbCardFromBP(bpr, tpl); }
+    if (!card) { warnings.push('CardCode ' + inv.cardCode + ' ไม่มีในไฟล์ DTW เดือนก่อน และไม่มีในไฟล์ BP — TaxID/ที่อยู่ว่าง กรุณากรอกเอง (ใบ ' + inv.ref + ')'); }
+    else if (card.fromBP && !card._warned) { card._warned = true; warnings.push('CardCode ' + inv.cardCode + ' ใช้ข้อมูลจากไฟล์ BP (ยังไม่มีใบเดือนก่อน) — ตรวจ PayToCode / เบอร์โทร / เครดิตเทอม (' + (card.paymentDue || 'ไม่ระบุ') + ')'); }
     var credit = card && card.creditDays != null ? card.creditDays : null;
     if (credit == null) warnings.push('หาเครดิตเทอมของ ' + inv.cardCode + ' จากไฟล์เดือนก่อนไม่ได้ — DocDueDate = DocDate (ใบ ' + inv.ref + ')');
     var due = new Date(docDate.getTime() + (credit || 0) * 864e5);
     [['vat', inv.lines], ['memo', Math.abs(inv.reim) > 0.004 ? [{ account: settings.memoAccount, amount: inv.reim }] : []]].forEach(function (pair) {
       var kind = pair[0], ls = pair[1]; if (!ls.length) return;
-      var base = card ? (card[kind] || card.vat || card.memo) : (tpl.head.data[0].vals);
+      var base = card ? (card[kind] || card.vat || card.memo) : (tpl.head.sampleVals || {});   // ไม่มีข้อมูลลูกค้า -> ใช้แค่ค่าคงที่ ไม่คัดของลูกค้ารายอื่น
       var h = {};
       Object.keys(base).forEach(function (k) { h[k] = base[k]; });
       ['Comments', 'OpeningRemarks'].forEach(function (k) { if (k in h) h[k] = ''; });

@@ -82,6 +82,12 @@ async function loadTemplate(file) {
   try {
     setStatus($('templateStatus'), '⏳ กำลังอ่านไฟล์ template...', '');
     var buf = await readFileBuf(file);
+    var bp = dmTryRememberBP(buf, file.name);
+    if (bp) {   // ไฟล์ BP -> จำไว้ แล้วโหลด template เดิมใหม่ให้ใช้รายชื่อลูกค้าชุดนี้
+      await loadTemplateBuf(state.templateBuf || await dmFetchTemplate(), state.templateFileName || '', !!state.templateIsUser, true);
+      $('templateStatus').insertAdjacentHTML('afterbegin', '<div>' + bp.note + '</div>');
+      return;
+    }
     await loadTemplateBuf(buf, file.name, true);
   } catch (err) {
     setStatus($('templateStatus'), '❌ ' + err.message, 'ms-err');
@@ -99,12 +105,13 @@ function clearDtwMemory() {
   dmClear(); location.reload();
 }
 
-async function loadTemplateBuf(buf, fileName, isUserFile) {
+async function loadTemplateBuf(buf, fileName, isUserFile, noRemember) {
   var statusEl = $('templateStatus');
   try {
     var wb = await loadWorkbook(buf);
     var sst = await getSharedStrings(wb);
-    var remembered = isUserFile ? await dmRememberFromWorkbook(wb, sst) : null;
+    var remembered = isUserFile && !noRemember ? await dmRememberFromWorkbook(wb, sst) : null;
+    state.templateFileName = fileName;
     var kumueGrid = await readSheetGrid(wb, 'คู่มือ');
     var outsourceGrid = await readSheetGrid(wb, 'OUTSOURCE');
     var costIncomeMap = buildCostIncomeMap(kumueGrid.aoa);
@@ -113,13 +120,19 @@ async function loadTemplateBuf(buf, fileName, isUserFile) {
     var paymentGroupMap = buildPaymentGroupMap(kumueGrid.aoa);
     var customerMap = buildCustomerLookup(outsourceGrid.aoa);
     var outsourceFrom = 'ไฟล์นี้';
-    if (!customerMap.size && dmOutsourceAoa()) { customerMap = buildCustomerLookup(dmOutsourceAoa()); outsourceFrom = 'ที่จำไว้ในเบราว์เซอร์'; }
+    if (dmHasBP()) {           // ไฟล์ BP เป็นข้อมูลหลัก -> ใช้ก่อน แล้วเติมจาก OUTSOURCE ของไฟล์นี้ / ที่จำไว้
+      var merged = buildCustomerLookup(dmCustomerAoa());
+      customerMap.forEach(function (v, k) { if (!merged.has(k)) merged.set(k, v); });
+      if (dmOutsourceAoa()) buildCustomerLookup(dmOutsourceAoa()).forEach(function (v, k) { if (!merged.has(k)) merged.set(k, v); });
+      customerMap = merged; outsourceFrom = 'ไฟล์ BP + OUTSOURCE';
+    } else if (!customerMap.size && dmOutsourceAoa()) { customerMap = buildCustomerLookup(dmOutsourceAoa()); outsourceFrom = 'ที่จำไว้ในเบราว์เซอร์'; }
 
     state.templateBuf = buf;
     state.templateWb = wb;
     state.templateSst = sst;
     var prevCustomers = await buildPrevCustomers(wb, sst);
     state.templateIsUser = !!isUserFile;
+    state.templateBuf = buf;
     state.lookups = { costIncomeMap: costIncomeMap, seriesTable: seriesTable, vatCodeTable: vatCodeTable, paymentGroupMap: paymentGroupMap, customerMap: customerMap, prevCustomers: prevCustomers };
 
     setStatus(statusEl, '<div>' + (isUserFile ? '✅ ใช้ไฟล์ <b>' + esc(fileName) + '</b>' : '✅ ใช้แม่แบบในเว็บ (อัปโหลดไฟล์ DTW เดือนก่อนแทนได้ ไม่บังคับ)') +

@@ -66,12 +66,26 @@ function guessZipFromAddress(address) {
 function buildInvoiceRecord(invoice, docNum, lookups, sample) {
   var warnings = [];
   var lookup = lookupCustomer(lookups.customerMap, invoice.invoiceSentTo);
-  var prev = null, pc = lookups.prevCustomers;
+  var prev = null, pc = lookups.prevCustomers, viaMap = null;
   if (!lookup.found && pc) {
     prev = pc.byProject.get(normText(invoice.projectCodeSap).toUpperCase()) || pc.byName.get(normText(invoice.invoiceSentTo).toUpperCase()) || null;
-    if (prev) warnings.push('ไม่พบลูกค้า "' + invoice.invoiceSentTo + '" ใน OUTSOURCE -- ใช้ข้อมูลลูกค้าจากชีต Head เดิม: ' + prev.code + ' ' + prev.name + ' (invoice ' + invoice.groupKey + ') กรุณาตรวจสอบ');
   }
-  if (!lookup.found && !prev) {
+  // ไฟล์ Project -> BP (จำไว้ในเบราว์เซอร์): โปรเจคนี้ออกใบในนามบริษัทไหน -- ไม่เดาเมื่อมีหลาย BP
+  if (!lookup.found && typeof dmProjFind === 'function') {
+    var pm = dmProjFind(invoice.projectCodeSap);
+    if (!pm.length) pm = dmProjFind(invoice.invoiceSentTo);
+    var pick = pm.length === 1 ? pm[0] : (prev ? pm.filter(function (x) { return x.code === prev.code; })[0] : null);
+    if (pick) {
+      if (!prev || prev.code !== pick.code) { viaMap = dmProjToBP(pick); prev = null; }
+      warnings.push('ใช้ BP จากไฟล์ Project → BP: ' + pick.code + ' ' + pick.name + (pm.length > 1 ? ' (โปรเจคนี้มี ' + pm.length + ' BP — เลือกตามใบเดือนก่อน)' : '') +
+        (viaMap && !viaMap.inBP ? ' -- ไม่พบ ' + pick.code + ' ในไฟล์ BP จึงไม่มีเงื่อนไข credit term' : '') + (viaMap && !viaMap.PayToCode ? ' · ไม่มีใบเดือนก่อน: PayToCode ใช้ค่าเริ่มต้น กรุณาตรวจสาขา' : '') + ' (invoice ' + invoice.groupKey + ')');
+    } else if (pm.length > 1) {
+      warnings.push('โปรเจค "' + (invoice.projectCodeSap || invoice.invoiceSentTo) + '" มี ' + pm.length + ' BP ในไฟล์ Project → BP: ' + pm.map(function (x) { return x.code + ' ' + x.name; }).join(' / ') +
+        ' -- ' + (prev ? 'ใบเดือนก่อนใช้ ' + prev.code + ' ซึ่งไม่อยู่ในรายการ' : 'ไม่มีใบเดือนก่อนให้เทียบ') + ' กรุณาเลือก CardCode เอง (invoice ' + invoice.groupKey + ')');
+    }
+  }
+  if (prev) warnings.push('ไม่พบลูกค้า "' + invoice.invoiceSentTo + '" ใน OUTSOURCE -- ใช้ข้อมูลลูกค้าจากชีต Head เดิม: ' + prev.code + ' ' + prev.name + ' (invoice ' + invoice.groupKey + ') กรุณาตรวจสอบ');
+  if (!lookup.found && !prev && !viaMap) {
     var suggestion = lookup.candidates.length
       ? ' -- ใกล้เคียง: ' + lookup.candidates.slice(0, 3).map(function (c) { return c.name; }).join(', ')
       : ' -- ไม่พบชื่อใกล้เคียงเลยใน OUTSOURCE';
@@ -79,6 +93,7 @@ function buildInvoiceRecord(invoice, docNum, lookups, sample) {
   }
   var customer = lookup.found ? lookup.customer
     : prev ? { name: prev.name, code: prev.code, taxId: prev.taxId, address: prev.address, paymentDueName: '' }
+    : viaMap ? { name: viaMap['BP Name'], code: viaMap['BP Code'], taxId: viaMap['Tax ID'], address: viaMap.Address, paymentDueName: viaMap['Payment due'], groupNum: viaMap.GroupNum, zip: viaMap.Zip, payToCode: viaMap.PayToCode, phone: viaMap.Phone }
     : { name: invoice.invoiceSentTo, code: '', taxId: '', address: '', paymentDueName: '' };
 
   var period = parsePeriod(invoice.period);
@@ -100,7 +115,10 @@ function buildInvoiceRecord(invoice, docNum, lookups, sample) {
     docDueDate = ymd(due.getFullYear(), due.getMonth() + 1, due.getDate());
   }
 
-  var paymentGroupCode = prev ? prev.paymentGroupCode : lookups.paymentGroupMap.byName.get(String(customer.paymentDueName).toUpperCase());
+  // GroupNum ของลูกค้า (จาก SAP: ไฟล์ BP / OUTSOURCE) เป็นค่าจริง -- ถ้าไม่มีค่อยแปลงจากชื่อ Payment due
+  var paymentGroupCode = prev ? prev.paymentGroupCode
+    : (customer.groupNum != null && String(customer.groupNum).trim() !== '') ? String(customer.groupNum).trim()
+    : lookups.paymentGroupMap.byName.get(String(customer.paymentDueName).toUpperCase());
   if (paymentGroupCode == null) {
     warnings.push('ไม่พบรหัส Group credit term สำหรับ "' + customer.paymentDueName + '" ในชีตคู่มือ (invoice ' + invoice.groupKey + ')');
     paymentGroupCode = '';
@@ -114,7 +132,7 @@ function buildInvoiceRecord(invoice, docNum, lookups, sample) {
     ? round2(invoice.totalBeforeVat)
     : round2(invoice.lines.reduce(function (s, l) { return s + round2(l.amount * 1.07); }, 0));
 
-  var zip = (prev && prev.zip) || guessZipFromAddress(customer.address);
+  var zip = (prev && prev.zip) || customer.zip || guessZipFromAddress(customer.address);
   if (!zip && !prev) warnings.push('ไม่พบรหัสไปรษณีย์จากที่อยู่ลูกค้า "' + customer.name + '" -- กรุณากรอกเอง (invoice ' + invoice.groupKey + ')');
 
   var itemDescription = "PRTR Group Public Company Limited's outsourcing service fee as follows:\r\nMonth: " + MONTH_NAMES_EN[period.month - 1] + ' ' + period.year + '.';
@@ -131,10 +149,11 @@ function buildInvoiceRecord(invoice, docNum, lookups, sample) {
   headValues[HEAD_COL.Series] = { type: 'text', value: series };
   headValues[HEAD_COL.TaxDate] = { type: 'text', value: docDate };
   headValues[HEAD_COL.FederalTaxID] = { type: 'text', value: customer.taxId };
-  headValues[HEAD_COL.PayToCode] = { type: 'text', value: (prev && prev.payToCode) || sample.payToCode || 'Head Office' };
+  headValues[HEAD_COL.PayToCode] = { type: 'text', value: (prev && prev.payToCode) || customer.payToCode || sample.payToCode || 'Head Office' };
   headValues[HEAD_COL.Address] = { type: 'text', value: customer.address };
   headValues[HEAD_COL.Address2] = { type: 'text', value: prev && prev.address2 ? prev.address2 : customer.address };
   if (prev && prev.phone) headValues[HEAD_COL.Telephone] = { type: 'text', value: prev.phone };
+  else if (customer.phone) headValues[HEAD_COL.Telephone] = { type: 'text', value: customer.phone };
   headValues[HEAD_COL.ContactPerson] = { type: 'text', value: opts.contactMode === 'lm' ? (invoice.lineManager || '') : '' };
   headValues[HEAD_COL.ItemDescription] = { type: 'text', value: itemDescription };
   headValues[HEAD_COL.BookMonth] = { type: 'text', value: bookMonth };

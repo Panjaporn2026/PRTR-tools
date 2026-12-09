@@ -7,6 +7,7 @@
 
 var DM_KEY = 'dtwCustomerMemory';
 var DM_TEMPLATE_URL = 'dtw-template.xlsx?v=20261210c';
+function dmHasBP() { return !!dmBPRows(); }
 
 function dmLoad() {
   try { var m = JSON.parse(localStorage.getItem(DM_KEY)); if (m && m.cards) return m; } catch (e) {}
@@ -23,8 +24,13 @@ function dmStats(m) {
 }
 function dmStatusText() {
   var s = dmStats();
-  if (!s.outsource && !s.cards) return 'ยังไม่มีข้อมูลลูกค้าที่จำไว้ — อัปโหลดไฟล์ DTW ที่กรอกแล้วสักไฟล์ (ครั้งเดียว) เพื่อให้จำรายชื่อลูกค้า (OUTSOURCE) และข้อมูลใบล่าสุดของแต่ละลูกค้า';
-  return 'ข้อมูลลูกค้าที่จำไว้ในเบราว์เซอร์นี้: รายชื่อ OUTSOURCE ' + s.outsource.toLocaleString() + ' ราย · ใบล่าสุดของลูกค้า ' + s.cards + ' ราย' +
+  var bp = dmBPRows(), m0 = dmLoad();
+  var pmr = dmProjMapRows();
+  var bpTxt = (bp ? 'ไฟล์ BP ' + (bp.length - 1).toLocaleString() + ' ราย (' + (m0.bpFile || '') + ', ' + String(m0.bpDate || '').slice(0, 10) + ') · ' : '') +
+    (pmr ? 'Project → BP ' + (pmr.length - 1).toLocaleString() + ' แถว (' + (m0.mapFile || '') + ', ' + String(m0.mapDate || '').slice(0, 10) + ') · ' : '');
+  if (!s.outsource && !s.cards && bpTxt) return 'ข้อมูลลูกค้าที่จำไว้ในเบราว์เซอร์นี้: ' + bpTxt.replace(/ · $/, '');
+  if (!s.outsource && !s.cards) return 'ยังไม่มีข้อมูลลูกค้าที่จำไว้ — อัปโหลดไฟล์ BP หรือไฟล์ DTW ที่กรอกแล้วสักไฟล์ (ครั้งเดียว) ในช่องด้านบน เพื่อให้จำ CardCode / Tax ID / ที่อยู่ ของลูกค้า';
+  return 'ข้อมูลลูกค้าที่จำไว้ในเบราว์เซอร์นี้: ' + bpTxt + 'รายชื่อ OUTSOURCE ' + s.outsource.toLocaleString() + ' ราย · ใบล่าสุดของลูกค้า ' + s.cards + ' ราย' +
     (s.updated ? ' (อัปเดต ' + s.updated.slice(0, 10) + ')' : '');
 }
 
@@ -104,3 +110,128 @@ function dmVirtualRows(exclude) {
 
 // aoa ของ OUTSOURCE ที่จำไว้ (แถวแรก = หัวตาราง) สำหรับ buildCustomerLookup
 function dmOutsourceAoa() { var m = dmLoad(); return m.outsource && m.outsource.length > 1 ? m.outsource : null; }
+// รายชื่อลูกค้าจากไฟล์ BP (หัวตาราง BP Code/BP Name/Tax ID/Address/GroupNum/Payment due) สำหรับ buildCustomerLookup
+function dmCustomerAoa() { return dmBPRows(); }
+
+// ── ไฟล์ BP (รายชื่อลูกค้าจาก SAP: CardCode / ชื่อ / Tax ID / ที่อยู่) ─────────────────────────────
+// เก็บแยกจาก OUTSOURCE ของไฟล์ DTW และใช้ก่อนเสมอ (เป็นข้อมูลหลัก) -- จำในเบราว์เซอร์เท่านั้น
+var DM_BP_COLS = [
+  ['BP Code', /^(bp ?code|card ?code|customer ?code|รหัสลูกค้า|รหัส bp)$/],
+  ['BP Name', /^(bp ?name|card ?name|customer ?name|ชื่อลูกค้า|ชื่อ bp)$/],
+  ['Tax ID', /^(tax ?id|lictradnum|federal ?tax ?id|เลขประจำตัวผู้เสียภาษี|เลขผู้เสียภาษี)$/],
+  ['Address', /^(address|bill ?to ?address|ที่อยู่|ที่อยู่ลูกค้า)$/],
+  ['GroupNum', /^(groupnum|group ?num|payment ?group ?code)$/],
+  ['Payment due', /^(payment ?due|payment ?terms?|payment ?group ?name|credit ?term|เครดิตเทอม)$/],
+  ['Zip', /^(zip|zip ?code|zipcode|postal ?code|รหัสไปรษณีย์)$/],
+  ['PayToCode', /^(pay ?to ?code|paytocode|branch|สาขา|สาขาลูกค้า)$/],
+  ['Phone', /^(phone|phone1|telephone|tel\.?|เบอร์โทร|โทรศัพท์)$/]
+];
+function dmNormHdr(x) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim().toLowerCase(); }
+
+// คืน null ถ้าไฟล์นี้เป็นไฟล์ DTW (มีชีต Head + Line) -- ไม่งั้นอ่านเป็นไฟล์ BP แล้วจำไว้
+// คืน { count, sheet } หรือ throw ถ้าไม่พบหัวตาราง BP
+function dmTryRememberBP(buf, fileName) {
+  var wb = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: false });
+  if (wb.SheetNames.indexOf('Head') >= 0 && wb.SheetNames.indexOf('Line') >= 0) return null;
+  var mp = dmReadProjMap(wb);
+  if (mp) {
+    var m1 = dmLoad();
+    m1.projmap = mp.rows; m1.mapFile = fileName; m1.mapDate = new Date().toISOString();
+    if (!dmSave(m1)) throw new Error('จำไฟล์ไม่ได้ (พื้นที่เก็บในเบราว์เซอร์เต็ม)');
+    return { kind: 'map', count: mp.rows.length - 1, projects: mp.projects, multi: mp.multi,
+      note: '🔗 จำไฟล์ Project → BP <b>' + dmEsc(fileName) + '</b> แล้ว — ' + mp.projects.toLocaleString() + ' โปรเจค (' + (mp.rows.length - 1).toLocaleString() + ' แถวที่มี BP Code)' +
+        (mp.multi ? ' · ' + mp.multi + ' โปรเจคมีหลาย BP Code: เครื่องมือจะใช้ CardCode จากใบเดือนก่อนถ้ามี ไม่งั้นจะแจ้งให้ตรวจ' : '') + (mp.skipped ? ' · ข้าม ' + mp.skipped + ' แถวที่ไม่มี BP Code' : '') };
+  }
+  var best = null;
+  wb.SheetNames.forEach(function (sn) {
+    var aoa = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '' });
+    for (var r = 0; r < Math.min(30, aoa.length); r++) {
+      var H = (aoa[r] || []).map(dmNormHdr), idx = DM_BP_COLS.map(function (c) {
+        for (var j = 0; j < H.length; j++) if (c[1].test(H[j])) return j; return -1;
+      });
+      if (idx[0] < 0 || idx[1] < 0) continue;
+      var rows = [DM_BP_COLS.map(function (c) { return c[0]; })];
+      for (var i = r + 1; i < aoa.length; i++) {
+        var a = aoa[i] || [], code = String(a[idx[0]] || '').trim(), name = String(a[idx[1]] || '').trim();
+        if (!code || !name) continue;
+        rows.push(idx.map(function (j) { return j < 0 ? '' : String(a[j] == null ? '' : a[j]); }));
+      }
+      if (!best || rows.length > best.rows.length) best = { rows: rows, sheet: sn, missing: DM_BP_COLS.filter(function (c, k) { return idx[k] < 0; }).map(function (c) { return c[0]; }) };
+      break;
+    }
+  });
+  if (!best || best.rows.length < 2) throw new Error('ไฟล์ "' + fileName + '" ไม่ใช่ไฟล์ DTW (ไม่มีชีต Head/Line) และไม่พบหัวตารางไฟล์ BP (ต้องมีคอลัมน์ BP Code/CardCode และ BP Name/CardName)');
+  var m = dmLoad();
+  m.bp = best.rows; m.bpFile = fileName; m.bpDate = new Date().toISOString();
+  if (!dmSave(m)) throw new Error('จำไฟล์ BP ไม่ได้ (พื้นที่เก็บในเบราว์เซอร์เต็ม)');
+  return { kind: 'bp', count: best.rows.length - 1, sheet: best.sheet, missing: best.missing,
+    note: '📇 จำไฟล์ BP <b>' + dmEsc(fileName) + '</b> แล้ว — ลูกค้า ' + (best.rows.length - 1).toLocaleString() + ' ราย (ชีต ' + dmEsc(best.sheet) + ')' + (best.missing.length ? ' · ไม่พบคอลัมน์: ' + dmEsc(best.missing.join(', ')) : '') };
+}
+function dmEsc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+// ── ไฟล์ Project → BP (โปรเจคนี้เคยออกใบในนามบริษัทไหน) ───────────────────────────────────────
+// หัวตาราง: Project Code | BP Code | ชื่อบริษัท | Tax ID | Address  (อ่านทุกชีต, แถวที่ไม่มี BP Code ข้าม)
+// โปรเจคเดียวมีหลาย BP Code ได้ -- ไม่เดา: ใช้ CardCode จากใบเดือนก่อนถ้ามี ไม่งั้นแจ้งให้ตรวจ
+var DM_MAP_COLS = [
+  ['Project Code', /^(project ?code|project|รหัสโปรเจค|โปรเจค)$/],
+  ['BP Code', /^(bp ?code|card ?code|customer ?code|รหัสลูกค้า|รหัส bp)$/],
+  ['ชื่อบริษัท', /^(ชื่อบริษัท|bp ?name|card ?name|customer ?name|company ?name|ชื่อลูกค้า)$/],
+  ['Tax ID', /^(tax ?id|lictradnum|federal ?tax ?id|เลขประจำตัวผู้เสียภาษี|เลขผู้เสียภาษี)$/],
+  ['Address', /^(address|bill ?to ?address|ที่อยู่|ที่อยู่ลูกค้า)$/]
+];
+function dmReadProjMap(wb) {
+  var rows = [DM_MAP_COLS.map(function (c) { return c[0]; })], seen = {}, skipped = 0, found = false;
+  wb.SheetNames.forEach(function (sn) {
+    var aoa = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '' });
+    for (var r = 0; r < Math.min(30, aoa.length); r++) {
+      var H = (aoa[r] || []).map(dmNormHdr), idx = DM_MAP_COLS.map(function (c) {
+        for (var j = 0; j < H.length; j++) if (c[1].test(H[j])) return j; return -1;
+      });
+      if (idx[0] < 0 || idx[1] < 0) continue;
+      found = true;
+      for (var i = r + 1; i < aoa.length; i++) {
+        var a = aoa[i] || [], pj = String(a[idx[0]] || '').trim(), code = String(a[idx[1]] || '').trim();
+        if (!pj) continue;
+        if (!code) { skipped++; continue; }
+        var k = pj.toUpperCase() + '|' + code; if (seen[k]) continue; seen[k] = 1;
+        rows.push(idx.map(function (j) { return j < 0 ? '' : String(a[j] == null ? '' : a[j]).trim(); }));
+      }
+      break;
+    }
+  });
+  if (!found) return null;
+  var per = {}; rows.slice(1).forEach(function (r) { var k = r[0].toUpperCase(); per[k] = (per[k] || 0) + 1; });
+  var ks = Object.keys(per);
+  return { rows: rows, projects: ks.length, multi: ks.filter(function (k) { return per[k] > 1; }).length, skipped: skipped };
+}
+function dmProjMapRows() { var m = dmLoad(); return m.projmap && m.projmap.length > 1 ? m.projmap : null; }
+// คืนรายการ BP ของโปรเจคนี้ [{code,name,taxId,address}] (ว่าง = ไม่รู้จัก)
+function dmProjFind(project) {
+  var rows = dmProjMapRows(), k = String(project || '').trim().toUpperCase(); if (!rows || !k) return [];
+  return rows.slice(1).filter(function (r) { return r[0].toUpperCase() === k; })
+    .map(function (r) { return { code: r[1], name: r[2], taxId: r[3], address: r[4] }; });
+}
+// รวมข้อมูลจากไฟล์ BP (ถ้ามี) เข้ากับแถว mapping -> รูปแบบเดียวกับ dmBPFind
+function dmProjToBP(pm) {
+  var b = dmBPFind(pm.code) || {};
+  return { 'BP Code': pm.code, 'BP Name': b['BP Name'] || pm.name, 'Tax ID': b['Tax ID'] || pm.taxId, 'Address': b.Address || pm.address,
+    GroupNum: b.GroupNum || '', 'Payment due': b['Payment due'] || '', Zip: b.Zip || '', PayToCode: b.PayToCode || '', Phone: b.Phone || '', inBP: !!b['BP Code'] };
+}
+
+function dmBPRows() { var m = dmLoad(); return m.bp && m.bp.length > 1 ? m.bp : null; }
+
+// หาแถว BP ตาม CardCode หรือชื่อ (ไม่สนตัวพิมพ์/ช่องว่าง/จุด)
+function dmBPFind(codeOrName) {
+  var rows = dmBPRows(); if (!rows) return null;
+  var k = String(codeOrName || '').trim(); if (!k) return null;
+  var norm = typeof dbNormName === 'function' ? dbNormName : function (x) { return String(x).toLowerCase(); }, nk = norm(k);
+  var hit = null, byName = [];
+  for (var i = 1; i < rows.length; i++) {
+    if (rows[i][0].trim() === k) { hit = rows[i]; break; }
+    if (norm(rows[i][1]) === nk) byName.push(rows[i]);
+  }
+  if (!hit && byName.length === 1) hit = byName[0];
+  if (!hit) return null;
+  var o = {}; DM_BP_COLS.forEach(function (c, j) { o[c[0]] = String(hit[j] || '').trim(); });
+  return o;
+}
