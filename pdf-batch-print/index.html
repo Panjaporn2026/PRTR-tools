@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF Batch Print</title>
+<meta name="claude:search" content="เครื่องมือรวมไฟล์ PDF หลายไฟล์แล้วสั่งปริ้นครั้งเดียว ลากไฟล์มาวาง เรียงลำดับ ระบบตรวจหน้าที่หมุนผิดด้านจากทิศของข้อความแล้วหมุนกลับให้อัตโนมัติ หมุนเองรายหน้าได้ ทำงานในเบราว์เซอร์ทั้งหมด ไม่อัปโหลดไฟล์ Batch PDF printer, merge and print.">
+<link rel="icon" type="image/png" href="../assets/favicon-64.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/prtr.css">
+<style>
+/* VOICE: งานออฟฟิศ สงบ ชัด ใช้ปุ่มเดียวจบ
+   IDEA: ถาดป้อนกระดาษของเครื่องปริ้น: ไฟล์เรียงเป็นปึก หน้าเป็นแผ่นเล็กที่หมุนได้
+   PICTURE: ตัวเครื่องมือเอง: ช่องวางไฟล์ + แถบหน้าแต่ละไฟล์
+   COLOUR/TYPE: โทเคน PRTR: ขาว, neutral อุ่น, แดง #D0161F เฉพาะปุ่มหลัก/สถานะ · Montserrat + Prompt
+   LAYOUT: topbar ขาว, คอลัมน์รายการไฟล์ + แผงสรุปด้านขวา, ซ้อนกันเมื่อจอแคบ */
+:root{
+  --red5:#E82631;--red6:#D0161F;--red7:#AB121A;--red50:#FEF2F3;--red100:#FDE0E2;
+  --n0:#FFFFFF;--n50:#FAF9F9;--n100:#F4F2F3;--n200:#E7E4E5;--n300:#D2CDCE;--n400:#A9A2A4;--n500:#77696C;--n600:#5C5457;--n700:#443E40;--n800:#2A2527;--n850:#1E1B1D;--n900:#171416;--n950:#0D0B0C;
+  --ok:#0E8A5F;--okbg:#E6F5EE;--oktx:#0A6A49;--warn:#B45309;--warnbg:#FDF3E5;--warntx:#8A3F07;--err:#B3121B;--errbg:#FDECEE;--errtx:#8E0E15;--info:#1D63C7;--infobg:#EAF1FC;--infotx:#164C9B;
+  color-scheme:light;
+  --bg:var(--n50);--surf:var(--n0);--line:var(--n200);--line2:var(--n300);--ink:var(--n900);--mute:var(--n600);--sub:var(--n500);
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Montserrat','Prompt',sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--info);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:28px max(4vw,16px) 64px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
+h1{font-size:clamp(26px,3.2vw,36px);line-height:1.15;margin:0 0 6px;font-weight:700;text-wrap:balance}
+.lead{color:var(--mute);margin:0 0 20px;max-width:62ch}
+.drop{border:2px dashed var(--line2);border-radius:14px;background:var(--surf);padding:28px 20px;text-align:center;transition:border-color .15s,background .15s}
+.drop.on{border-color:var(--red6);background:var(--red50)}
+.drop p{margin:6px 0 14px;color:var(--mute)}
+.drop strong{font-size:18px;font-weight:600}
+.btn{border:1px solid var(--line2);background:var(--surf);color:var(--ink);border-radius:10px;min-height:44px;padding:0 16px;font-weight:500}
+.btn:hover{background:var(--n100)}
+.btn.pri{background:var(--red6);border-color:var(--red6);color:#fff;font-weight:600}
+.btn.pri:hover{background:var(--red7)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.list{margin-top:18px;display:grid;gap:12px}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--n100);display:grid;place-items:center;font-size:13px;font-weight:600;color:var(--n700)}
+.name{font-weight:600;flex:1 1 200px;overflow-wrap:anywhere}
+.meta{color:var(--sub);font-size:14px;white-space:nowrap}
+.ctl{display:flex;gap:4px;margin-left:auto}
+.ic{width:40px;height:40px;border-radius:9px;border:1px solid var(--line);background:var(--surf);display:grid;place-items:center;color:var(--n700)}
+.ic:hover{background:var(--n100)}
+.ic svg{width:18px;height:18px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:13px;border-radius:999px;padding:2px 10px;margin:8px 6px 0 0}
+.tag.ok{background:var(--okbg);color:var(--oktx)}.tag.warn{background:var(--warnbg);color:var(--warntx)}.tag.err{background:var(--errbg);color:var(--errtx)}.tag.info{background:var(--infobg);color:var(--infotx)}
+.strip{display:flex;gap:10px;overflow-x:auto;padding:12px 2px 4px;scroll-snap-type:x proximity}
+.pg{flex:none;width:104px;scroll-snap-align:start;text-align:center}
+.th{width:104px;height:104px;border-radius:8px;background:var(--n100);border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;position:relative}
+.th canvas{max-width:92px;max-height:92px;box-shadow:0 1px 3px rgba(23,20,22,.18);background:#fff;transition:transform .2s}
+.th.fix{border-color:var(--info);box-shadow:inset 0 0 0 1px var(--info)}
+.th.chk{border-color:var(--warn)}
+.th i{position:absolute;z-index:1;top:4px;left:4px;font-style:normal;font-size:11px;font-weight:600;background:var(--info);color:#fff;border-radius:6px;padding:0 6px}
+.th.chk i{background:var(--warn)}
+.pgc{display:flex;justify-content:center;gap:4px;margin-top:4px;align-items:center;font-size:13px;color:var(--sub)}
+.pgc button{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--surf);display:grid;place-items:center;color:var(--n700)}
+.pgc button svg{width:15px;height:15px}
+.side{position:sticky;top:20px;background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:18px}
+.side h2{font-size:17px;margin:0 0 12px;font-weight:600}
+.stat{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--n100);font-size:15px}
+.stat b{font-variant-numeric:tabular-nums}
+.opt{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:15px;cursor:pointer}
+.opt input{width:20px;height:20px;margin-top:3px;accent-color:var(--red6);flex:none}
+.opt small{display:block;color:var(--sub);font-size:13px;line-height:1.45}
+.side .btn{width:100%;margin-top:8px}
+.msg{font-size:14px;margin-top:12px;color:var(--mute);min-height:1.4em}
+.msg.err{color:var(--errtx)}
+.empty{color:var(--sub);text-align:center;padding:18px;font-size:15px}
+.note{font-size:13px;color:var(--sub);margin-top:14px;line-height:1.5}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.side{position:static}}
+@media(max-width:600px){.ctl{margin-left:38px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="prtr-topbar">
+  <a class="prtr-topbar__brand" href="../" aria-label="OSInvoice Tools หน้าหลัก"><img src="../assets/prtr-logo.svg" alt="PRTR" class="prtr-topbar__logo"><span class="prtr-topbar__app">OSInvoice Tools</span></a>
+  <span class="prtr-topbar__sep" aria-hidden="true">/</span>
+  <span class="prtr-topbar__current">PDF Batch Print</span>
+  <a class="prtr-topbar__home" href="../"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9"/></svg><span>หน้าหลัก</span></a>
+</header>
+<main class="wrap">
+  <section>
+    <h1>รวม PDF หลายไฟล์ แล้วสั่งปริ้นครั้งเดียว</h1>
+    <p class="lead">ลากไฟล์มาวาง เรียงลำดับ แล้วกด “รวมและปริ้น” ระบบตรวจทิศของข้อความในแต่ละหน้า หน้าไหนกลับหัวหรือตะแคงจะหมุนให้ตั้งตรงก่อนปริ้น</p>
+    <div class="drop" id="drop">
+      <strong>วางไฟล์ PDF ที่นี่</strong>
+      <p>หรือเลือกจากเครื่อง ได้หลายไฟล์พร้อมกัน</p>
+      <button class="btn pri" id="pick" type="button">เลือกไฟล์ PDF</button>
+      <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+  <aside class="side">
+    <h2>สรุปงานปริ้น</h2>
+    <div class="stat"><span>ไฟล์</span><b id="sFiles">0</b></div>
+    <div class="stat"><span>หน้าทั้งหมด</span><b id="sPages">0</b></div>
+    <div class="stat"><span>หมุนให้อัตโนมัติ</span><b id="sFix">0</b></div>
+    <div class="stat"><span>ควรตรวจด้วยตา</span><b id="sChk">0</b></div>
+    <label class="opt"><input type="checkbox" id="oAuto" checked><span>หมุนหน้าให้ตั้งตรงอัตโนมัติ<small>ดูจากทิศของข้อความในหน้า ใช้กับ PDF ที่มีข้อความ (ไม่ใช่ภาพสแกน)</small></span></label>
+    <label class="opt"><input type="checkbox" id="oLand"><span>หน้าสแกนแนวนอน → หมุนเป็นแนวตั้ง<small>สำหรับหน้าที่ไม่มีข้อความให้อ่าน ระบบดูได้แค่รูปทรงหน้า</small></span></label>
+    <label class="opt"><input type="checkbox" id="oBlank"><span>เติมหน้าว่างเมื่อไฟล์มีจำนวนหน้าคี่<small>ใช้ตอนปริ้น 2 หน้า ไม่ให้ไฟล์ถัดไปขึ้นหลังหน้าสุดท้ายของไฟล์ก่อน</small></span></label>
+    <button class="btn pri" id="go" type="button" disabled>รวมและปริ้น</button>
+    <button class="btn" id="dl" type="button" disabled>ดาวน์โหลด PDF ที่รวมแล้ว</button>
+    <button class="btn" id="clr" type="button" disabled>ล้างทั้งหมด</button>
+    <div class="msg" id="msg" role="status"></div>
+    <p class="note">หน้าต่างปริ้นของเบราว์เซอร์จะเปิดขึ้นหนึ่งครั้ง เลือกเครื่องปริ้น จำนวนชุด และปริ้น 2 หน้าได้ที่นั่น</p>
+  </aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const I={
+  up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+  down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  ccw:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+  cw:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>'
+};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let files=[],seq=0,lastUrl=null;
+/* page: {auto, manual, kind:'text'|'scan'|'unk', land} ; effective extra rotation = (auto? + manual) */
+const extra=p=>{let r=p.manual;if($('oAuto').checked&&p.kind==='text')r+=p.auto;if($('oLand').checked&&p.kind==='scan'&&p.land)r+=270;return((r%360)+360)%360};
+const status=(t,bad)=>{const m=$('msg');m.textContent=t;m.className='msg'+(bad?' err':'')};
+
+async function addFiles(list){
+  const pdfs=[...list].filter(f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name));
+  if(!pdfs.length){status('ไม่พบไฟล์ PDF ในที่เลือก',true);return}
+  for(const f of pdfs){
+    const item={id:++seq,name:f.name,bytes:null,pages:[],state:'กำลังอ่านไฟล์…',err:null,doc:null};
+    files.push(item);render();
+    try{
+      item.bytes=new Uint8Array(await f.arrayBuffer());
+      item.doc=await pdfjsLib.getDocument({data:item.bytes.slice()}).promise;
+      await analyse(item);
+    }catch(e){
+      item.err=/password/i.test(e&&e.name||'')||/password/i.test(e&&e.message||'')?'ไฟล์ติดรหัสผ่าน ปลดรหัสก่อนแล้วลองใหม่':'อ่านไฟล์ไม่ได้ ไฟล์อาจเสีย';
+      item.state='';render();
+    }
+  }
+}
+
+async function analyse(item){
+  const n=item.doc.numPages;
+  for(let i=1;i<=n;i++){
+    item.state=`กำลังตรวจหน้า ${i}/${n}`;if(i===1||i%5===0)renderHead(item);
+    const pg=await item.doc.getPage(i);
+    const vp=pg.getViewport({scale:1});
+    const tc=await pg.getTextContent();
+    const w=[0,0,0,0];let tot=0;
+    for(const t of tc.items){
+      const len=(t.str||'').trim().length;if(!len)continue;
+      const m=pdfjsLib.Util.transform(vp.transform,t.transform);
+      const a=Math.atan2(m[1],m[0])*180/Math.PI;
+      const q=((Math.round(a/90)%4)+4)%4;w[q]+=len;tot+=len;
+    }
+    const p={auto:0,manual:0,kind:'scan',land:vp.width>vp.height*1.05};
+    if(tot>=15){
+      const best=w.indexOf(Math.max(...w));
+      if(w[best]/tot>=0.6){p.kind='text';p.auto=(360-best*90)%360}else p.kind='unk';
+    }
+    item.pages.push(p);
+  }
+  item.state='';render();
+}
+
+function tags(f){
+  if(f.err)return`<span class="tag err">⚠ ${esc(f.err)}</span>`;
+  if(f.state)return`<span class="tag info">${esc(f.state)}</span>`;
+  const fix=f.pages.filter(p=>extra(p)!==0).length;
+  const chk=f.pages.filter(p=>p.kind!=='text'&&extra(p)===0).length;
+  let h=fix?`<span class="tag info">หมุน ${fix} หน้า</span>`:(chk?'':`<span class="tag ok">✓ ทุกหน้าตั้งตรง</span>`);
+  if(chk)h+=`<span class="tag warn">⚠ ${chk} หน้าไม่มีข้อความ ตรวจทิศด้วยตา</span>`;
+  return h;
+}
+function headHTML(f,i){
+  return`<div class="head"><span class="num">${i+1}</span><span class="name">${esc(f.name)}</span>
+  <span class="meta">${f.pages.length?f.pages.length+' หน้า':''}</span>
+  <span class="ctl"><button class="ic" data-a="up" aria-label="เลื่อนขึ้น" ${i===0?'disabled':''}>${I.up}</button>
+  <button class="ic" data-a="down" aria-label="เลื่อนลง" ${i===files.length-1?'disabled':''}>${I.down}</button>
+  <button class="ic" data-a="rm" aria-label="เอาไฟล์ออก">${I.x}</button></span></div><div class="tags">${tags(f)}</div>`;
+}
+function renderHead(f){const c=document.querySelector(`.card[data-id="${f.id}"] .hd`);if(c)c.innerHTML=headHTML(f,files.indexOf(f))}
+function render(){
+  const L=$('list');
+  if(!files.length)L.innerHTML='<div class="empty">ยังไม่มีไฟล์ ลองเลือกไฟล์ PDF หลายไฟล์พร้อมกันได้เลย</div>';
+  else L.innerHTML=files.map((f,i)=>`<div class="card" data-id="${f.id}"><div class="hd">${headHTML(f,i)}</div>
+    ${f.pages.length&&!f.state?`<div class="strip">${f.pages.map((p,j)=>pageHTML(p,j)).join('')}</div>`:''}</div>`).join('');
+  for(const f of files)if(f.pages.length&&!f.state)lazy(f);
+  summary();
+}
+function pageHTML(p,j){
+  const e=extra(p),cls=e?'fix':(p.kind!=='text'?'chk':'');
+  const lab=e?`หมุน ${e}°`:(p.kind!=='text'?'ตรวจ':'');
+  return`<div class="pg" data-p="${j}"><div class="th ${cls}">${lab?`<i>${lab}</i>`:''}<canvas width="1" height="1"></canvas></div>
+  <div class="pgc"><button data-a="ccw" aria-label="หมุนซ้ายหน้า ${j+1}">${I.ccw}</button><span>${j+1}</span><button data-a="cw" aria-label="หมุนขวาหน้า ${j+1}">${I.cw}</button></div></div>`;
+}
+const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){io.unobserve(e.target);draw(e.target)}},{rootMargin:'200px'});
+const cache=new Map();
+function lazy(f){
+  document.querySelectorAll(`.card[data-id="${f.id}"] .pg`).forEach(el=>{el._f=f;io.observe(el)});
+}
+async function draw(el){
+  const f=el._f,j=+el.dataset.p,cv=el.querySelector('canvas'),key=f.id+':'+j;
+  try{
+    let img=cache.get(key);
+    if(!img){
+      const pg=await f.doc.getPage(j+1);const v1=pg.getViewport({scale:1});
+      const vp=pg.getViewport({scale:180/Math.max(v1.width,v1.height)});
+      img=document.createElement('canvas');img.width=Math.ceil(vp.width);img.height=Math.ceil(vp.height);
+      await pg.render({canvasContext:img.getContext('2d'),viewport:vp}).promise;cache.set(key,img);
+    }
+    cv.width=img.width;cv.height=img.height;cv.getContext('2d').drawImage(img,0,0);
+    cv.style.transform=`rotate(${extra(f.pages[j])}deg)`;
+  }catch(e){}
+}
+function summary(){
+  const ok=files.filter(f=>!f.err&&!f.state&&f.pages.length);
+  const all=ok.flatMap(f=>f.pages);
+  $('sFiles').textContent=ok.length;$('sPages').textContent=all.length;
+  $('sFix').textContent=all.filter(p=>extra(p)!==0).length;
+  $('sChk').textContent=all.filter(p=>p.kind!=='text'&&extra(p)===0).length;
+  const busy=files.some(f=>f.state);
+  $('go').disabled=$('dl').disabled=!ok.length||busy;$('clr').disabled=!files.length;
+}
+
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const card=b.closest('.card'),f=files.find(x=>x.id==card.dataset.id),i=files.indexOf(f),a=b.dataset.a;
+  if(a==='up'&&i>0){[files[i-1],files[i]]=[files[i],files[i-1]];render()}
+  else if(a==='down'&&i<files.length-1){[files[i+1],files[i]]=[files[i],files[i+1]];render()}
+  else if(a==='rm'){files.splice(i,1);f.doc&&f.doc.destroy();render()}
+  else if(a==='cw'||a==='ccw'){
+    const pgEl=b.closest('.pg'),j=+pgEl.dataset.p,p=f.pages[j];
+    p.manual+=a==='cw'?90:-90;
+    const fresh=document.createElement('div');fresh.innerHTML=pageHTML(p,j);const n=fresh.firstElementChild;
+    pgEl.replaceWith(n);n._f=f;draw(n);renderHead(f);summary();
+  }
+});
+['oAuto','oLand'].forEach(id=>$(id).addEventListener('change',render));
+$('pick').addEventListener('click',()=>$('file').click());
+$('file').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
+const dz=$('drop');
+['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));
+['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('on')}));
+dz.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{e.preventDefault();if(!dz.contains(e.target))addFiles(e.dataTransfer.files)});
+$('clr').addEventListener('click',()=>{files.forEach(f=>f.doc&&f.doc.destroy());files=[];cache.clear();status('');render()});
+
+async function build(){
+  const {PDFDocument,degrees}=PDFLib;
+  const out=await PDFDocument.create();
+  const ok=files.filter(f=>!f.err&&!f.state&&f.pages.length);
+  for(let k=0;k<ok.length;k++){
+    const f=ok[k];status(`กำลังรวมไฟล์ ${k+1}/${ok.length}…`);
+    const src=await PDFDocument.load(f.bytes,{ignoreEncryption:true});
+    const pages=await out.copyPages(src,src.getPageIndices());
+    pages.forEach((pg,j)=>{
+      const add=extra(f.pages[j]);
+      if(add)pg.setRotation(degrees((pg.getRotation().angle+add)%360));
+      out.addPage(pg);
+    });
+    if($('oBlank').checked&&pages.length%2===1&&k<ok.length-1){
+      const last=pages[pages.length-1].getSize();out.addPage([last.width,last.height]);
+    }
+  }
+  const bytes=await out.save();
+  if(lastUrl)URL.revokeObjectURL(lastUrl);
+  lastUrl=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+  return lastUrl;
+}
+async function run(btn,fn){
+  $('go').disabled=$('dl').disabled=true;
+  try{await fn(await build())}catch(e){status('รวมไฟล์ไม่สำเร็จ: '+(e&&e.message||e),true)}
+  summary();
+}
+$('go').addEventListener('click',()=>run('go',url=>{
+  let fr=$('printFrame');if(fr)fr.remove();
+  fr=document.createElement('iframe');fr.id='printFrame';
+  fr.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+  fr.onload=()=>setTimeout(()=>{
+    try{fr.contentWindow.focus();fr.contentWindow.print();status('เปิดหน้าต่างปริ้นแล้ว')}
+    catch(e){window.open(url,'_blank');status('เปิดไฟล์ในแท็บใหม่แล้ว กด Ctrl+P เพื่อปริ้น')}
+  },400);
+  fr.src=url;document.body.appendChild(fr);
+}));
+$('dl').addEventListener('click',()=>run('dl',url=>{
+  const a=document.createElement('a');a.href=url;
+  a.download='รวมปริ้น-'+new Date().toLocaleDateString('sv-SE')+'.pdf';
+  document.body.appendChild(a);a.click();a.remove();status('ดาวน์โหลดแล้ว');
+}));
+render();
+}
+</script>
+</body>
+</html>
