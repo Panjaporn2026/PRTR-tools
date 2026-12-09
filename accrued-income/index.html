@@ -123,7 +123,7 @@ tfoot tr{background:var(--prtr-red-50);font-weight:700;}tfoot td{padding:5px 7px
         <button type="button" class="aig-tab" data-tab="low">2. LOW accrued EXP -02 (CSV)</button>
       </div>
       <div id="tabForm">
-      <div class="notice">ℹ️ อัปโหลดไฟล์ Detail of Invoice แล้วกด Download เพื่อรับไฟล์ Accrue Income ที่กรอกข้อมูลแล้ว — ใช้ Template Accrue Income มาตรฐานในตัว ไม่ต้องแนบเอง</div>
+      <div class="notice">ℹ️ อัปโหลดไฟล์ Detail of Invoice แล้วกด Download เพื่อรับไฟล์ Accrue Income ที่กรอกข้อมูลแล้ว — ใช้ Template Accrue Income มาตรฐานในตัว ไม่ต้องแนบเอง<br>• 1 บรรทัดมี Project เดียวเสมอ (ไฟล์ที่มีหลาย Project แยกให้อัตโนมัติ) · เลือกแยกบรรทัดเพิ่มได้จากคอลัมน์ในไฟล์ เช่น Company name, QT No. · ใช้ <b>Minimum Fee</b> อัตโนมัติเมื่อ Fee รวมทั้งไฟล์ต่ำกว่ายอดขั้นต่ำที่ระบุเหนือหัวตาราง · เกิน 29 บรรทัดได้ (เลื่อนแถว SUBTOTAL ลงให้)</div>
       <h2>📂 อัปโหลดไฟล์</h2>
       <div>
         <div style="font-size:12px;font-weight:700;color:var(--prtr-primary-text);margin-bottom:6px;">Detail of Invoice <span style="color:var(--prtr-text-muted);font-weight:400;">(เลือกได้หลายไฟล์)</span></div>
@@ -466,9 +466,11 @@ async function buildOutputXlsx(templateBuf, selectedRows) {
   // Logical field → GL Income code (per GL - update.xlsx Income/Cost crosswalk)
   var FIELD_GL={sal:'41120102',ssf:'41120103',pvf:'41120104',hlth:'41120105',sev:'41120106',alwF:'41120107',oInc:'41120108',ot:'41120109',comm:'41120110',bon:'41120111',rimb:'41120112',inc:'41120113',chk:'41120114',tmp:'41120115',awd:'41120116',uni:'41120117',trvF:'41120118',trn:'41120119',evt:'41120120',alwNF:'41120121',oex:'41120122',fee:'41120101'};
 
+  // More lines than the template's 29 data rows (5-33): the total row and everything below it is
+  // shifted down instead of silently dropping the extra lines.
+  var SHIFT=Math.max(0,selectedRows.length-MAXR), LAST=DS+MAXR-1+SHIFT;
   var newRows=[];
   selectedRows.forEach(function(r,idx){
-    if(idx>=MAXR)return;
     var ri=DS+idx;
     var sal=+r.salary||0, ssf=+r.ssf||0, hlth=+r.health||0, pvf=+r.pvf||0,
         alwF=+r.alwFix||0, ot=+r.ot||0, alwNF=+r.alwNonFix||0, fee=+r.fee||0,
@@ -517,6 +519,26 @@ async function buildOutputXlsx(templateBuf, selectedRows) {
     else if(rn>=34) keptFrom34.push(rm[1]);
   }
   dbg('kept '+keptBefore.length+' header rows before, '+keptFrom34.length+' rows from the total row onward');
+  if(SHIFT){
+    // cached totals for the moved total row (Excel recalculates anyway via fullCalcOnLoad)
+    var colSum={}, vre=/<c r="([A-Z]+)\d+"[^>]*>(?:<f>[^<]*<\/f>)?<v>([^<]*)<\/v><\/c>/g, vm;
+    newRows.forEach(function(rw){vre.lastIndex=0;while((vm=vre.exec(rw))!==null){var nv=parseFloat(vm[2]);if(!isNaN(nv))colSum[vm[1]]=(colSum[vm[1]]||0)+nv;}});
+    keptFrom34=keptFrom34.map(function(s){
+      var r0=parseInt(s.match(/<row\b[^>]*\br="(\d+)"/)[1]), r1=r0+SHIFT;
+      s=s.replace(new RegExp('(<row\\b[^>]*\\br=")'+r0+'"'),'$1'+r1+'"');
+      s=s.replace(new RegExp('(<c r="[A-Z]+)'+r0+'"','g'),'$1'+r1+'"');
+      if(r0===34){
+        // the template uses one shared SUBTOTAL formula (E34:AK34) — write every cell's formula out
+        // explicitly so the moved row covers the enlarged data block (rows 5..LAST)
+        s=s.replace(/<c r="([A-Z]+)\d+"((?: s="\d+")?)>\s*<f\b[^>]*?(?:\/>|>[\s\S]*?<\/f>)\s*(?:<v>[^<]*<\/v>)?<\/c>/g,function(_,c,st){
+          return '<c r="'+c+r1+'"'+st+'><f>SUBTOTAL(9,'+c+DS+':'+c+LAST+')</f><v>'+(Math.round((colSum[c]||0)*100)/100)+'</v></c>';
+        });
+      }
+      return s;
+    });
+    pre=pre.replace(/<dimension ref="A1:([A-Z]+)(\d+)"/,function(_,c,n){return '<dimension ref="A1:'+c+(parseInt(n)+SHIFT)+'"';});
+    post=post.replace(/<autoFilter ref="([A-Z]+\d+):([A-Z]+)33"/,'<autoFilter ref="$1:$2'+LAST+'"');
+  }
 
   var newSheetXml=pre+sdOpenTag+keptBefore.join('')+newRows.join('')+keptFrom34.join('')+'</sheetData>'+post;
   dbg('newSheetXml: '+newSheetXml.length+' chars, row5 present:'+(newSheetXml.indexOf('<row r="5"')>=0));
@@ -687,11 +709,38 @@ function parseDetailAoA(filename, aoa) {
       period=monNames[dd.getUTCMonth()]+'-'+dd.getUTCFullYear();
     }
   }
-  var hdrIdx=-1;
-  // Use LAST "No." row — files like KOHLER have multiple header rows (col-index row + Thai row + English row + section header)
-  for(var r=0;r<aoa.length;r++){if(String(aoa[r][0]||'').trim()==='No.'){hdrIdx=r;}}
-  if(hdrIdx<0)throw new Error('ไม่พบ header row (ต้องมีคอลัมน์ "No.")');
+  // Period may be a real date cell (DKSH) → Excel serial number; normalise to "Mon-YYYY"
+  if(typeof period==='number'||/^\d{5}(\.\d+)?$/.test(String(period).trim())){
+    var _pd=new Date((parseFloat(period)-25569)*86400*1000);
+    period=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][_pd.getUTCMonth()]+'-'+_pd.getUTCFullYear();
+  }
+  period=String(period||'');
+  // Header row: first cell "No" or "No." — files like KOHLER have several such rows and DKSH has an
+  // HRIS header (row 8) above the real Detail-of-Invoice header (row 28, "No" without a dot), so
+  // pick the row with the most known invoice headers; ties → the LAST one.
+  var HDR_KEYS=['name','salary','service fee','total service fee','total invoice before vat','gross income','gross income total','total charge before service fee','project code sap','sso employer'];
+  var hdrIdx=-1,hdrBest=-1;
+  for(var r=0;r<aoa.length;r++){
+    if(!/^no\.?$/.test(norm((aoa[r]||[])[0])))continue;
+    var _sc=(aoa[r]||[]).filter(function(h){return HDR_KEYS.indexOf(norm(h))>=0;}).length;
+    if(_sc>=hdrBest){hdrIdx=r;hdrBest=_sc;}
+  }
+  if(hdrIdx<0)throw new Error('ไม่พบ header row (ต้องมีคอลัมน์ "No." หรือ "No")');
   var H=aoa[hdrIdx];
+  // MINIMUM FEE above the table: first number to the right of the label ("NO" before it = not used)
+  var minFee=0;
+  for(var _mr=0;_mr<hdrIdx&&!minFee;_mr++){
+    var _row=aoa[_mr]||[];
+    for(var _mc=0;_mc<_row.length;_mc++){
+      if(!/minimum\s*fee/i.test(String(_row[_mc]||'')))continue;
+      for(var _mc2=_mc+1;_mc2<_row.length;_mc2++){
+        if(norm(_row[_mc2])==='no')break;
+        var _mv=typeof _row[_mc2]==='number'?_row[_mc2]:NaN;
+        if(_mv>0){minFee=_mv;break;}
+      }
+      break;
+    }
+  }
   // Find COST BY row dynamically (scan all rows before header)
   var clntCols=null;
   for(var _cbi=0;_cbi<hdrIdx;_cbi++){
@@ -708,8 +757,8 @@ function parseDetailAoA(filename, aoa) {
     alwNonFix:findCol(H,['Allowance Non-Fix (TAX)','Allowance Non-Fix','Allowance (Non Fixed)']),
     ot:findCol(H,['Total.OT','Total OT']),netPay:findCol(H,['Net Pay Value','Net Pay']),
     gross:findCol(H,['Gross Income','Gross']),ssf:findCol(H,['SSO Employer','SSF Employer']),
-    ssfTotal:findCol(H,['SSF EMPLOYER TOTAL','SSO Employer Total']),
-    health:findCol(H,['Insurance Employer']),fee:findCol(H,['Service Fee']),
+    ssfTotal:findCol(H,['SSF EMPLOYER (CLNT)','SSF EMPLOYER TOTAL','SSO Employer Total']),
+    health:findCol(H,['HEALTH INSURANCE EMPLOYER TOTAL','Health Insurance Employer','Insurance Employer']),fee:findCol(H,['TOTAL SERVICE FEE','Service Fee']),
     totalInv:findCol(H,['Total Invoice Before Vat','Total Inoivce Before Vat','Total Invoice Before VAT','Total Invoice Before Tax','Total Invoice']),
     memo:findCol(H,['Memo']),
     salaryAdjust:findCol(H,['Salary Adjust']),
@@ -780,6 +829,13 @@ function parseDetailAoA(filename, aoa) {
   if(!fixedColIdxs.length&&C.alwFix>=0)fixedColIdxs.push(C.alwFix);
   function v(row,ci){if(ci<0||ci>=row.length)return 0;var x=row[ci];if(x===''||x==null)return 0;var n=parseFloat(String(x).replace(/,/g,''));return isNaN(n)?0:n;}
   function s(row,ci){return ci<0?'':String(row[ci]||'').trim();}
+  // Split-by candidates: descriptive columns left of the first amount column (Company name, QT No.,
+  // PO, Cost Center 1, Line Manager …) — the same list the detail-accrued-form skill offers.
+  var _firstAmt=[findCol(H,['Basic Pay','Base Salary']),C.salary].filter(function(i){return i>=0;});
+  _firstAmt=_firstAmt.length?Math.min.apply(null,_firstAmt):H.length;
+  var _skip=/^(no\.?|alternate id|emp id|employee id|name|name \(thai\)|project code sap|project code)$/;
+  var gbCols=[];
+  for(var _gi=0;_gi<Math.min(_firstAmt,_dupStart);_gi++){var _gh=norm(H[_gi]);if(_gh&&!_skip.test(_gh)&&_gh.indexOf('date')<0)gbCols.push(_gi);}
   var emps=[],projDef='';
   for(var r=hdrIdx+1;r<aoa.length;r++){
     var row=aoa[r],no=String(row[0]||'').trim();
@@ -807,9 +863,18 @@ function parseDetailAoA(filename, aoa) {
       uniform:v(row,C.uniform)-v(row,C.uniformDeduct),eventRoom:v(row,C.eventRoom),
       training:v(row,C.training),otherExp:v(row,C.otherExp),tempSalary:v(row,C.tempSalary),
       otherInc:v(row,C.workmenFund),
+      gb:gbCols.reduce(function(o,i){o['gb:'+String(H[i]).replace(/\s+/g,' ').trim()]=s(row,i);return o;},{}),
     });
   }
   if(!emps.length)throw new Error('ไม่พบข้อมูลพนักงาน');
+  // Every employee's categories must add up to Total Invoice Before Vat — list the ones that don't
+  var mismatches=emps.map(function(e){
+    var t=e.salary+e.alwFix+e.alwNonFix+e.ot+e.commission+e.incentive+e.travelFixed+e.reimburse+e.bonus+e.awards+e.severance+e.checkup+e.uniform+e.eventRoom+e.training+e.otherExp+e.tempSalary+e.otherInc+e.ssf+e.pvf+e.health+e.fee;
+    return {name:e.name,diff:Math.round((t-e.totalInv)*100)/100};
+  }).filter(function(m){return Math.abs(m.diff)>0.5;});
+  emps.forEach(function(e){Object.keys(e.gb).forEach(function(k){e[k]=e.gb[k];});});
+  var splitCols={};
+  gbCols.forEach(function(i){var k='gb:'+String(H[i]).replace(/\s+/g,' ').trim();var n=new Set(emps.map(function(e){return e[k];})).size;if(n>1)splitCols[k]=n;});
   var pendingPO=emps.filter(function(e){return e.cc1.toLowerCase().indexOf('pending')>=0;}).length;
   var projects=[...new Set(emps.map(function(e){return e.project;}).filter(Boolean))];
   function multi(k){return new Set(emps.map(function(e){return e[k]||'';}).filter(Boolean)).size>1;}
@@ -819,37 +884,68 @@ function parseDetailAoA(filename, aoa) {
     costCenter:C.costCenter>=0&&multi('costCenter'),
     po:C.po>=0&&(multi('po')||(emps.some(function(e){return !!e.po;})&&hasPending)),
     cc1:C.cc1>=0&&multi('cc1'),cc2:C.cc2>=0&&multi('cc2'),cc3:C.cc3>=0&&multi('cc3'),cc4:C.cc4>=0&&multi('cc4')};
-  return{filename:filename,company:company,period:period,projects:projects,employees:emps,pendingPO:pendingPO,available:available};
+  return{filename:filename,company:company,period:period,projects:projects,employees:emps,pendingPO:pendingPO,available:available,
+    minFee:minFee,mismatches:mismatches,splitCols:splitCols,headerRow:hdrIdx+1};
 }
 
 // ── Aggregate & UI ───────────────────────────
+// Fixed group-by options + the file's own descriptive columns (Company name, QT No. …) that
+// actually vary — labels already covered by a fixed option are not repeated.
+function allGroupDefs(){
+  var defs=GROUP_DEFS.slice(), seen={};
+  defs.forEach(function(g){seen[norm(g.label)]=true;});
+  files.forEach(function(f){Object.keys(f.splitCols||{}).forEach(function(k){
+    var lab=k.slice(3);if(seen[norm(lab)])return;seen[norm(lab)]=true;
+    defs.push({key:k,label:lab,col:k,dyn:true});
+  });});
+  return defs;
+}
+function isCompanyDef(g){var l=norm(g.label);return g.dyn&&(l==='company name'||l==='company');}
 function getRows(){
-  var ag=GROUP_DEFS.filter(function(g){return groupByState[g.key];});
+  var ag=allGroupDefs().filter(function(g){return groupByState[g.key];});
   var rows=[];
   files.forEach(function(f){
     var groups={},order=[];
+    var agAll=ag; ag=agAll.filter(function(g){return !g.dyn||(f.splitCols&&f.splitCols[g.key]);});
     f.employees.forEach(function(emp){
-      var key=ag.map(function(g){return emp[g.col]||'(ไม่ระบุ)';}).join('|')||'__ALL__';
+      // always one Project per line, then the chosen split columns
+      var key=[emp.project||f.projects[0]||''].concat(ag.map(function(g){return emp[g.col]||'(ไม่ระบุ)';})).join('|');
       if(!groups[key]){groups[key]=[];order.push(key);}groups[key].push(emp);
     });
+    // (split columns from the file itself apply only to files where that column actually varies)
+    var multiProj=f.projects.length>1, compDef=ag.filter(isCompanyDef)[0];
+    var fileRows=[];
     order.forEach(function(key){
       var grp=groups[key];
-      // Multi-company file (grouped by Cost Center): Cost Center IS the company for that row
-      var useCCAsCompany=groupByState.costCenter&&grp[0].costCenter;
-      var agDetail=useCCAsCompany?ag.filter(function(g){return g.key!=='costCenter';}):ag;
-      var detail=agDetail.length?agDetail.map(function(g){return grp[0][g.col]||'ไม่ระบุ';}).join(' / '):'รวมทั้งหมด';
+      // Multi-company file (grouped by Cost Center / Company name): that value IS the company for the line
+      var useCCAsCompany=!compDef&&groupByState.costCenter&&grp[0].costCenter;
+      var agDetail=ag.filter(function(g){return g!==compDef&&!(useCCAsCompany&&g.key==='costCenter');});
+      var detail=agDetail.length?agDetail.map(function(g){return grp[0][g.col]||'ไม่ระบุ';}).join(' / '):(multiProj?(grp[0].project||'รวมทั้งหมด'):'รวมทั้งหมด');
       var pndCnt=grp.filter(function(e){return(e.cc1||'').toLowerCase().indexOf('pending')>=0;}).length;
       if(pndCnt>0) detail+=' [Pending PO: '+pndCnt+' คน]';
       var rk=f.filename+'||'+key;
       function sum(k){return grp.reduce(function(s,e){return s+(parseFloat(e[k])||0);},0);}
-      rows.push({rowKey:rk,filename:f.filename,company:useCCAsCompany?grp[0].costCenter:f.company,period:f.period,
-        project:grp[0].project||f.projects[0]||'',detail:detail,count:grp.length,
+      fileRows.push({rowKey:rk,filename:f.filename,company:compDef?(grp[0][compDef.col]||f.company):(useCCAsCompany?grp[0].costCenter:f.company),period:f.period,
+        project:grp[0].project||f.projects[0]||'',detail:detail,count:grp.length,minFeeAdd:0,
         salary:sum('salary'),alwFix:sum('alwFix'),alwNonFix:sum('alwNonFix'),ot:sum('ot'),
         netPay:sum('netPay'),gross:sum('gross'),ssf:sum('ssf'),health:sum('health'),fee:sum('fee'),totalInv:sum('totalInv'),commission:sum('commission'),incentive:sum('incentive'),travelFixed:sum('travelFixed'),reimburse:sum('reimburse'),
         bonus:sum('bonus'),awards:sum('awards'),severance:sum('severance'),checkup:sum('checkup'),
         uniform:sum('uniform'),eventRoom:sum('eventRoom'),training:sum('training'),otherExp:sum('otherExp'),tempSalary:sum('tempSalary'),otherInc:sum('otherInc'),pvf:sum('pvf'),
       });
     });
+    // MINIMUM FEE: if the whole file's fee is below the minimum, top it up — shared by each line's
+    // fee weight (by head count when fee is 0); the last line takes the rounding remainder.
+    var feeNow=Math.round(fileRows.reduce(function(a,r){return a+r.fee;},0)*100)/100;
+    if(f.minFee&&feeNow<f.minFee){
+      var diff=Math.round((f.minFee-feeNow)*100)/100, w=fileRows.reduce(function(a,r){return a+(feeNow?r.fee:r.count);},0), given=0;
+      fileRows.forEach(function(r,i){
+        var add=i===fileRows.length-1?Math.round((diff-given)*100)/100:Math.round(diff*(feeNow?r.fee:r.count)/w*100)/100;
+        given+=add; r.fee+=add; r.totalInv+=add; r.minFeeAdd=add;
+        r.detail+=' [Min Fee +'+add.toFixed(2)+']';
+      });
+    }
+    rows=rows.concat(fileRows);
+    ag=agAll;
   });
   return rows;
 }
@@ -865,8 +961,18 @@ function render(){
   renderSummary();renderGB();renderPreview();renderDl();
 }
 function removeFile(i){files.splice(i,1);render();}
-function renderSummary(){var eh=document.getElementById('emptyHint');if(eh)eh.style.display=files.length?'none':'block';var card=document.getElementById('summaryCard');if(!files.length){card.style.display='none';return;}card.style.display='block';document.getElementById('summaryGrid').innerHTML=files.map(function(f){return'<div class="sc"><div class="fn">'+esc(f.filename)+'</div><div class="sr"><span class="l">Company</span><span class="v">'+esc(f.company)+'</span></div><div class="sr"><span class="l">Period</span><span class="v">'+esc(f.period)+'</span></div><div class="sr"><span class="l">Project</span><span class="v">'+esc(f.projects.join(', '))+'</span></div><div class="sr"><span class="l">พนักงาน</span><span class="v">'+f.employees.length+' คน'+(f.pendingPO?' <span class="badge">Pending PO: '+f.pendingPO+'</span>':'')+'</span></div></div>';}).join('');}
-function renderGB(){var card=document.getElementById('groupCard');if(!files.length){card.style.display='none';return;}card.style.display='block';var avail={};GROUP_DEFS.forEach(function(g){avail[g.key]=false;});files.forEach(function(f){GROUP_DEFS.forEach(function(g){if(f.available[g.key])avail[g.key]=true;});});document.getElementById('gbGrid').innerHTML=GROUP_DEFS.map(function(g){var en=avail[g.key],ch=groupByState[g.key]&&en;return'<label class="cbi'+(en?'':' dis')+'"><input type="checkbox"'+(en?'':' disabled')+(ch?' checked':'')+' onchange="toggleGroup(\''+g.key+'\',this.checked)">'+g.label+'</label>';}).join('');var rows=getRows();var ag=GROUP_DEFS.filter(function(g){return groupByState[g.key];});document.getElementById('rc').innerHTML=ag.length===0?'จะสร้าง <strong>'+files.length+' row</strong>':'จะสร้าง <strong>'+rows.length+' row</strong> (แยกตาม: '+ag.map(function(g){return g.label;}).join(', ')+')';}
+function renderSummary(){var eh=document.getElementById('emptyHint');if(eh)eh.style.display=files.length?'none':'block';var card=document.getElementById('summaryCard');if(!files.length){card.style.display='none';return;}card.style.display='block';document.getElementById('summaryGrid').innerHTML=files.map(function(f){
+  var fee=f.employees.reduce(function(a,e){return a+e.fee;},0);
+  var mf=f.minFee?(fee<f.minFee?'<span class="badge">ใช้ Min Fee '+fmt(f.minFee)+' (Fee จริง '+fmt(fee)+')</span>':fmt(f.minFee)+' (Fee จริงสูงกว่า ไม่ปรับ)'):'ไม่มี';
+  var mm=f.mismatches.length?'<div class="sr" style="color:var(--prtr-warning-text)">⚠ ยอดรายคนไม่เท่า Total Invoice Before Vat '+f.mismatches.length+' คน: '+f.mismatches.slice(0,5).map(function(m){return esc(m.name)+' ('+fmt(m.diff)+')';}).join(', ')+(f.mismatches.length>5?' …':'')+'</div>':'';
+  return'<div class="sc"><div class="fn">'+esc(f.filename)+'</div><div class="sr"><span class="l">Company</span><span class="v">'+esc(f.company)+'</span></div><div class="sr"><span class="l">Period</span><span class="v">'+esc(f.period)+'</span></div><div class="sr"><span class="l">Project</span><span class="v">'+esc(f.projects.join(', '))+'</span></div><div class="sr"><span class="l">พนักงาน</span><span class="v">'+f.employees.length+' คน'+(f.pendingPO?' <span class="badge">Pending PO: '+f.pendingPO+'</span>':'')+'</span></div><div class="sr"><span class="l">Minimum Fee</span><span class="v">'+mf+'</span></div><div class="sr"><span class="l">หัวตาราง</span><span class="v">แถว '+f.headerRow+'</span></div>'+mm+'</div>';}).join('');}
+function renderGB(){var card=document.getElementById('groupCard');if(!files.length){card.style.display='none';return;}card.style.display='block';
+  var defs=allGroupDefs(),avail={},cnt={};
+  files.forEach(function(f){defs.forEach(function(g){if(g.dyn){if(f.splitCols[g.key]){avail[g.key]=true;cnt[g.key]=(cnt[g.key]||0)+f.splitCols[g.key];}}else if(f.available[g.key])avail[g.key]=true;});});
+  document.getElementById('gbGrid').innerHTML=defs.map(function(g){var en=!!avail[g.key],ch=groupByState[g.key]&&en;return'<label class="cbi'+(en?'':' dis')+'"><input type="checkbox"'+(en?'':' disabled')+(ch?' checked':'')+' data-k="'+esc(g.key).replace(/"/g,'&quot;')+'" onchange="toggleGroup(this.dataset.k,this.checked)">'+esc(g.label)+(cnt[g.key]?' <span style="color:var(--prtr-text-muted)">('+cnt[g.key]+')</span>':'')+'</label>';}).join('');
+  var rows=getRows();var ag=defs.filter(function(g){return groupByState[g.key];});
+  var multiProj=files.some(function(f){return f.projects.length>1;});
+  document.getElementById('rc').innerHTML='จะสร้าง <strong>'+rows.length+' row</strong>'+(ag.length?' (แยกตาม: '+ag.map(function(g){return esc(g.label);}).join(', ')+')':'')+(multiProj?' · ไฟล์ที่มีหลาย Project แยกตาม Project ให้อัตโนมัติ':'')+(ag.some(isCompanyDef)?' · ช่อง Company name ใช้ชื่อบริษัทของแต่ละบรรทัด':'')+(rows.length>29?' · เกิน 29 บรรทัด ระบบจะเลื่อนแถว SUBTOTAL ลงให้':'');}
 function toggleGroup(k,v){groupByState[k]=v;rowSelected={};renderGB();renderPreview();renderDl();}
 function selAll(checked){document.querySelectorAll('.rcb').forEach(function(cb){cb.checked=checked;rowSelected[cb.dataset.rk]=checked;cb.closest('tr').classList.toggle('off',!checked);});updateFoot();updateSS();renderDl();}
 function onCbChange(cb){var k=cb.dataset.rk;rowSelected[k]=cb.checked;cb.closest('tr').classList.toggle('off',!cb.checked);var cbs=document.querySelectorAll('.rcb');var all=Array.from(cbs).every(function(c){return c.checked;});var none=Array.from(cbs).every(function(c){return!c.checked;});var sa=document.getElementById('selAll');sa.checked=all;sa.indeterminate=!all&&!none;updateFoot();updateSS();renderDl();}
