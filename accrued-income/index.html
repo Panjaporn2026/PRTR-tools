@@ -811,13 +811,19 @@ function parseDetailAoA(filename, aoa) {
   if(!fixedColIdxs.length&&C.alwFix>=0)fixedColIdxs.push(C.alwFix);
   function v(row,ci){if(ci<0||ci>=row.length)return 0;var x=row[ci];if(x===''||x==null)return 0;var n=parseFloat(String(x).replace(/,/g,''));return isNaN(n)?0:n;}
   function s(row,ci){return ci<0?'':String(row[ci]||'').trim();}
+  // PO Date → เดือน (MM/YYYY) เพื่อแยกบรรทัดเมื่อ invoice ข้ามเดือน; รับทั้ง serial ของ Excel และข้อความวันที่
+  function poMonth(x){if(x===''||x==null)return '';var t=String(x).trim(),n=parseFloat(t);
+    if(/^\d+(\.\d+)?$/.test(t)&&n>20000&&n<80000){var d=new Date(Math.round((n-25569)*864e5));return ('0'+(d.getUTCMonth()+1)).slice(-2)+'/'+d.getUTCFullYear();}
+    var m=t.match(/^(\d{4})-(\d{1,2})-\d{1,2}/);if(m)return ('0'+m[2]).slice(-2)+'/'+m[1];
+    m=t.match(/^\d{1,2}[\/.-](\d{1,2})[\/.-](\d{4})/);if(m)return ('0'+m[1]).slice(-2)+'/'+m[2];
+    return t;}
   // Split-by candidates: descriptive columns left of the first amount column (Company name, QT No.,
   // PO, Cost Center 1, Line Manager …) — the same list the detail-accrued-form skill offers.
   var _firstAmt=[findCol(H,['Basic Pay','Base Salary']),C.salary].filter(function(i){return i>=0;});
   _firstAmt=_firstAmt.length?Math.min.apply(null,_firstAmt):H.length;
   var _skip=/^(no\.?|alternate id|emp id|employee id|name|name \(thai\)|project code sap|project code)$/;
   var gbCols=[];
-  for(var _gi=0;_gi<Math.min(_firstAmt,_dupStart);_gi++){var _gh=norm(H[_gi]);if(_gh&&!_skip.test(_gh)&&_gh.indexOf('date')<0&&!/health|vendor id|insurance/.test(_gh))gbCols.push(_gi);}
+  for(var _gi=0;_gi<Math.min(_firstAmt,_dupStart);_gi++){var _gh=norm(H[_gi]);if(_gh&&!_skip.test(_gh)&&(_gh.indexOf('date')<0||_gh==='po date')&&!/health|vendor id|insurance/.test(_gh))gbCols.push(_gi);}
   var emps=[],projDef='';
   for(var r=hdrIdx+1;r<aoa.length;r++){
     var row=aoa[r],no=String(row[0]||'').trim();
@@ -845,7 +851,7 @@ function parseDetailAoA(filename, aoa) {
       uniform:v(row,C.uniform)-v(row,C.uniformDeduct),eventRoom:v(row,C.eventRoom),
       training:v(row,C.training),otherExp:v(row,C.otherExp),tempSalary:v(row,C.tempSalary),
       otherInc:v(row,C.workmenFund),
-      gb:gbCols.reduce(function(o,i){o['gb:'+String(H[i]).replace(/\s+/g,' ').trim()]=s(row,i);return o;},{}),
+      gb:gbCols.reduce(function(o,i){o['gb:'+String(H[i]).replace(/\s+/g,' ').trim()]=norm(H[i])==='po date'?poMonth(row[i]):s(row,i);return o;},{}),
     });
   }
   if(!emps.length)throw new Error('ไม่พบข้อมูลพนักงาน'+(aoa.noCalc?NOCALC_MSG:''));
