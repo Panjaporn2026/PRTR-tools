@@ -71,9 +71,10 @@ tfoot tr{background:var(--prtr-red-50);font-weight:700;}tfoot td{padding:5px 7px
 .aig-tab.active{background:var(--prtr-btn-primary-bg);border-color:var(--prtr-btn-primary-bg);color:#fff;}
 .low-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:14px;}
 .low-opts label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--prtr-text);}
-.low-opts select,.low-opts input[type=text],.low-opts input[type=number],.low-name input{font:inherit;font-size:13px;font-weight:400;padding:7px 9px;border:1px solid var(--prtr-border-strong);border-radius:6px;background:#fff;color:var(--prtr-text);}
+.low-opts select,.low-opts input[type=month],.low-opts input[type=text],.low-opts input[type=number],.low-name input{font:inherit;font-size:13px;font-weight:400;padding:7px 9px;border:1px solid var(--prtr-border-strong);border-radius:6px;background:#fff;color:var(--prtr-text);}
 .low-mode{display:flex;flex-direction:column;gap:6px;font-size:12px;margin-top:14px;}
 .low-mode label{display:flex;align-items:center;gap:6px;cursor:pointer;}
+#metaBody select,#metaBody input{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--prtr-border-strong);border-radius:5px;background:#fff;}
 .low-name{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-bottom:10px;}
 .low-name label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;}
 .low-name input{width:90px;}
@@ -123,7 +124,7 @@ tfoot tr{background:var(--prtr-red-50);font-weight:700;}tfoot td{padding:5px 7px
         <button type="button" class="aig-tab" data-tab="low">2. LOW accrued EXP -02 (CSV)</button>
       </div>
       <div id="tabForm">
-      <div class="notice">ℹ️ อัปโหลดไฟล์ Detail of Invoice แล้วกด Download เพื่อรับไฟล์ Accrue Income ที่กรอกข้อมูลแล้ว — ใช้ฟอร์ม <b>Detail_Accrued_Form</b> (ชีต Accrue Income) ในตัว ไม่ต้องแนบเอง · ช่อง Company name ใช้ชื่อจาก Invoice — ตรวจกับชื่อเต็มใน SO ก่อนใช้ · ช่อง Detail เว้นว่างตามฟอร์ม<br>• 1 บรรทัดมี Project เดียวเสมอ (ไฟล์ที่มีหลาย Project แยกให้อัตโนมัติ) · เลือกแยกบรรทัดเพิ่มได้จากคอลัมน์ในไฟล์ เช่น Company name, QT No. · ใช้ <b>Minimum Fee</b> อัตโนมัติเมื่อ Fee รวมทั้งไฟล์ต่ำกว่ายอดขั้นต่ำที่ระบุเหนือหัวตาราง · เกิน 5 บรรทัดได้ (เลื่อนแถว SUBTOTAL ลงให้)</div>
+      <div class="notice">ℹ️ อัปโหลดไฟล์ Detail of Invoice แล้วกด Download เพื่อรับไฟล์ Accrue Income ที่กรอกข้อมูลแล้ว — ใช้ฟอร์ม <b>Detail_Accrued_Form</b> (ชีต Accrue Income) ในตัว ไม่ต้องแนบเอง · ช่อง Company name ใช้ชื่อจาก Invoice — ตรวจกับชื่อเต็มใน SO ก่อนใช้ · ช่อง Detail เว้นว่างตามฟอร์ม · กรอกคอลัมน์ AF–AT ได้ในส่วน "ข้อมูลคอลัมน์ AF–AT" ก่อนดาวน์โหลด<br>• 1 บรรทัดมี Project เดียวเสมอ (ไฟล์ที่มีหลาย Project แยกให้อัตโนมัติ) · เลือกแยกบรรทัดเพิ่มได้จากคอลัมน์ในไฟล์ เช่น Company name, QT No. · ใช้ <b>Minimum Fee</b> อัตโนมัติเมื่อ Fee รวมทั้งไฟล์ต่ำกว่ายอดขั้นต่ำที่ระบุเหนือหัวตาราง · เกิน 5 บรรทัดได้ (เลื่อนแถว SUBTOTAL ลงให้)</div>
       <h2>📂 อัปโหลดไฟล์</h2>
       <div>
         <div style="font-size:12px;font-weight:700;color:var(--prtr-primary-text);margin-bottom:6px;">Detail of Invoice <span style="color:var(--prtr-text-muted);font-weight:400;">(เลือกได้หลายไฟล์)</span></div>
@@ -158,6 +159,21 @@ tfoot tr{background:var(--prtr-red-50);font-weight:700;}tfoot td{padding:5px 7px
           </tr></tfoot>
         </table></div>
         <div class="ss" id="ss"></div>
+      </div>
+      <div id="metaCard" style="display:none;margin-top:16px;">
+        <h2>📝 ข้อมูลคอลัมน์ AF–AT</h2>
+        <div class="fo">AF–AK (Accrued Income, Service Fee, SSF, Health, Unearned, Total Accrued) คำนวณด้วยสูตรให้อัตโนมัติ · AS LineMemo และ AT Subject Email สร้างจากเดือนที่ทำ Accrue · Code company และ Invoice Type ที่กรอก ระบบจำไว้ใช้ครั้งถัดไป (เก็บในเบราว์เซอร์นี้เท่านั้น)</div>
+        <div class="low-opts">
+          <label>เดือนที่ทำ Accrue<input type="month" id="mAccMonth" onchange="onMetaGlobal()"></label>
+          <label>PIC - OSInv (AO)<input type="text" id="mPic" placeholder="เว้นว่างได้" onchange="onMetaGlobal()"></label>
+          <label>JE Accrue (AP)<input type="text" id="mJeAcc" placeholder="เว้นว่างได้" onchange="onMetaGlobal()"></label>
+          <label>JE Reverse (AQ)<input type="text" id="mJeRev" placeholder="เว้นว่างได้" onchange="onMetaGlobal()"></label>
+          <label>Grouping Accrue ทุกบรรทัด<select id="mGrpAll" onchange="setGroupingAll(this.value)"></select></label>
+        </div>
+        <div style="overflow-x:auto;margin-top:12px"><table>
+          <thead><tr><th>Project</th><th>Company name</th><th>Detail</th><th>Invoice Type (AL)</th><th>Grouping Accrue (AM)</th><th>Expense Month (AN)</th><th>Code company (AR)</th></tr></thead>
+          <tbody id="metaBody"></tbody>
+        </table></div>
       </div>
       <div id="dlCard" style="display:none;margin-top:16px;">
         <div class="dlr">
@@ -396,7 +412,7 @@ function concat(parts) {
 // ══════════════════════════════════════════════════════
 //  PART 4: XLSX Writer — string-based (no namespace issues)
 // ══════════════════════════════════════════════════════
-// Writes the "Accrue Income" sheet of Detail_Accrued_Form (template.xlsx): headers rows 1-3, data
+// Writes the "Accrue Income" sheet of Detail_Accrued_Form (template.xlsx, columns A-AT): headers rows 1-3, data
 // from row 4, SUBTOTAL row below the data block (row 9 = 5 lines). Only <sheetData> is patched —
 // the rest of the workbook is copied as is. More lines than the form has room for: the SUBTOTAL
 // row and everything below it move down. Mirrors scripts/fill_accrued.py of the detail-accrued-form
@@ -441,6 +457,10 @@ async function buildOutputXlsx(templateBuf, selectedRows) {
   var COL = {E:'salary',G:'ssf',H:'pvf',I:'health',J:'severance',K:'alwFix',L:'otherInc',M:'ot',N:'commission',O:'bonus',
     P:'reimburse',Q:'incentive',R:'checkup',S:'tempSalary',T:'awards',U:'uniform',V:'travelFixed',W:'training',X:'eventRoom',
     Y:'alwNonFix',Z:'otherExp',AA:'fee'};
+  var ACC = ['AF','AG','AH','AI','AJ','AK'];
+  var ACC_F = {AF:'AE#-AA#-AB#-AC#-AD#-G#-I#', AG:'+AA#', AH:'+G#', AI:'+I#', AJ:'+AB#+AC#+AD#', AK:'SUM(AF#:AJ#)'};
+  var TXT = ['AL','AM','AN','AO','AP','AQ','AR','AS','AT'];
+  var TXT_KEY = {AL:'invType', AM:'grouping', AN:'expMonth', AO:'pic', AP:'jeAccrue', AQ:'jeReverse', AR:'codeCompany', AS:'lineMemo', AT:'subject'};
   var colSum = {};
   function add(c, v){ colSum[c] = (colSum[c] || 0) + v; }
   var out = [];
@@ -459,11 +479,26 @@ async function buildOutputXlsx(templateBuf, selectedRows) {
     });
     tot = Math.round(tot * 100) / 100; add('AE', tot);
     cells.push('<c r="AE' + ri + '"' + st('AE') + '><f>SUM(E' + ri + ':AD' + ri + ')</f><v>' + tot + '</v></c>');
+    // AF-AK: accrued split, same formulas as the reconcile file's Accrue Income sheet
+    var cv = function(c){ return COL[c] ? fx2(r[COL[c]]) : 0; };
+    var acc = {AF: tot - cv('AA') - cv('AB') - cv('AC') - cv('AD') - cv('G') - cv('I'), AG: cv('AA'), AH: cv('G'), AI: cv('I'), AJ: cv('AB') + cv('AC') + cv('AD')};
+    acc.AK = acc.AF + acc.AG + acc.AH + acc.AI + acc.AJ;
+    ACC.forEach(function(c){
+      var v = Math.round(acc[c] * 100) / 100; add(c, v);
+      cells.push('<c r="' + c + ri + '"' + st(c) + '><f>' + ACC_F[c].replace(/#/g, ri) + '</f><v>' + v + '</v></c>');
+    });
+    // AL-AT: text columns entered in the tool
+    TXT.forEach(function(c){
+      var t = r[TXT_KEY[c]];
+      cells.push(t ? '<c r="' + c + ri + '"' + st(c) + ' t="inlineStr"><is><t>' + esc(t) + '</t></is></c>' : '<c r="' + c + ri + '"' + st(c) + '/>');
+    });
     out.push(rowOpen(ri) + cells.join('') + '</row>');
   });
   for (var ri = FIRST + N; ri <= LAST; ri++) {
     out.push(rowOpen(ri) + ['A','B','C','D'].concat(AMT).map(function(c){ return '<c r="' + c + ri + '"' + st(c) + '/>'; }).join('')
-      + '<c r="AE' + ri + '"' + st('AE') + '><f>SUM(E' + ri + ':AD' + ri + ')</f><v>0</v></c></row>');
+      + '<c r="AE' + ri + '"' + st('AE') + '><f>SUM(E' + ri + ':AD' + ri + ')</f><v>0</v></c>'
+      + ACC.map(function(c){ return '<c r="' + c + ri + '"' + st(c) + '><f>' + ACC_F[c].replace(/#/g, ri) + '</f><v>0</v></c>'; }).join('')
+      + TXT.map(function(c){ return '<c r="' + c + ri + '"' + st(c) + '/>'; }).join('') + '</row>');
   }
   rowNums.forEach(function(r){
     if (r < TOT) return;
@@ -897,7 +932,52 @@ function onCbChange(cb){var k=cb.dataset.rk;rowSelected[k]=cb.checked;cb.closest
 function updateFoot(){var rows=getRows().filter(function(r){return rowSelected[r.rowKey]!==false;});var ft=document.getElementById('pf');if(!rows.length){ft.style.display='none';return;}ft.style.display='';var s=[rows.reduce(function(a,r){return a+r.count;},0),rows.reduce(function(a,r){return a+r.salary;},0),rows.reduce(function(a,r){return a+r.ssf;},0),rows.reduce(function(a,r){return a+r.pvf;},0),rows.reduce(function(a,r){return a+r.health;},0),rows.reduce(function(a,r){return a+r.checkup;},0),rows.reduce(function(a,r){return a+r.alwFix;},0),rows.reduce(function(a,r){return a+r.otherInc;},0),rows.reduce(function(a,r){return a+r.ot;},0),rows.reduce(function(a,r){return a+r.commission;},0),rows.reduce(function(a,r){return a+r.incentive;},0),rows.reduce(function(a,r){return a+r.bonus;},0),rows.reduce(function(a,r){return a+r.alwNonFix;},0),rows.reduce(function(a,r){return a+r.fee;},0),rows.reduce(function(a,r){return a+r.totalInv;},0)];['f0','f1','f2','f3','f4','f5','f6','f7','f8','f9','f10','f11','f12','f13'].forEach(function(id,i){document.getElementById(id).textContent=i===0?s[0]:fmt(s[i]);});}
 function updateSS(){var rows=getRows();var sel=rows.filter(function(r){return rowSelected[r.rowKey]!==false;}).length;document.getElementById('ss').innerHTML='เลือก <strong>'+sel+' / '+rows.length+'</strong> แถว';}
 function renderPreview(){var card=document.getElementById('previewCard');if(!files.length){card.style.display='none';return;}card.style.display='block';var rows=getRows();var tb=document.getElementById('pb');if(!rows.length){tb.innerHTML='<tr><td colspan="14" class="nd">ไม่มีข้อมูล</td></tr>';return;}rows.forEach(function(r){if(rowSelected[r.rowKey]===undefined)rowSelected[r.rowKey]=true;});tb.innerHTML=rows.map(function(r){var sel=rowSelected[r.rowKey]!==false;var calcTot=r.salary+r.alwFix+r.alwNonFix+r.ot+r.commission+r.incentive+r.travelFixed+r.reimburse+r.bonus+r.awards+r.severance+r.checkup+r.uniform+r.eventRoom+r.training+r.otherExp+r.tempSalary+r.otherInc+r.ssf+r.pvf+r.health+r.fee;var diff=Math.abs(calcTot-r.totalInv);return'<tr'+(sel?'':' class="off"')+'><td style="text-align:center"><input type="checkbox" class="rcb" data-rk="'+esc(r.rowKey)+'"'+(sel?' checked':'')+' onchange="onCbChange(this)" style="cursor:pointer;accent-color:var(--prtr-primary-text)"></td><td>'+esc(r.company)+' / '+esc(r.detail)+'</td><td class="n">'+r.count+'</td><td class="n">'+fmt(r.salary)+'</td><td class="n">'+fmt(r.ssf)+'</td><td class="n">'+fmt(r.pvf)+'</td><td class="n">'+fmt(r.health)+'</td><td class="n">'+fmt(r.checkup)+'</td><td class="n">'+fmt(r.alwFix)+'</td><td class="n">'+fmt(r.otherInc)+'</td><td class="n">'+fmt(r.ot)+'</td><td class="n">'+fmt(r.commission)+'</td><td class="n">'+fmt(r.incentive)+'</td><td class="n">'+fmt(r.bonus)+'</td><td class="n">'+fmt(r.alwNonFix)+'</td><td class="n">'+fmt(r.fee)+'</td><td class="n">'+fmt(r.totalInv)+'</td><td class="'+(diff>1?'w':'ok')+'">'+(diff>1?'⚠':'✓')+'</td></tr>';}).join('');updateFoot();updateSS();}
-function renderDl(){var card=document.getElementById('dlCard');if(!files.length){card.style.display='none';return;}card.style.display='block';var rows=getRows().filter(function(r){return rowSelected[r.rowKey]!==false;});var hasT=!!templateBuf;document.getElementById('fo').textContent=rows.length&&hasT?outFname(rows):(hasT?'':'⚠ กรุณาอัปโหลด Template ด้วย');var btn=document.getElementById('btnDl');btn.disabled=!rows.length||!hasT;btn.textContent=!hasT?'⬇ รอ Template...':rows.length?'⬇ Download Detail Accrued Form':'⬇ ยังไม่ได้เลือกแถว';}
+
+// ── Columns AF-AT (filled like the reconcile file's Accrue Income sheet) ──
+var INV_TYPES=['Normal','Advance','Advance-N','Fee','Payroll'];
+var GROUPINGS=['Pending PO','Inv Next cycle','Pending Clarify','Normal cycle','Pending Approve','Other Expense','Adjust mistake','Pending B2B','Special pay'];
+var META={accMonth:'',pic:'',jeAcc:'',jeRev:''}, rowMeta={}, MEM={code:{},type:{}};
+try{var _m=JSON.parse(localStorage.getItem('accruedIncomeMeta')||'{}');MEM.code=_m.code||{};MEM.type=_m.type||{};META.pic=_m.pic||'';}catch(e){}
+function saveMem(){try{localStorage.setItem('accruedIncomeMeta',JSON.stringify({code:MEM.code,type:MEM.type,pic:META.pic}));}catch(e){}}
+function periodYM(p){var M={jan:'01',feb:'02',mar:'03',apr:'04',may:'05',jun:'06',jul:'07',aug:'08',sep:'09',oct:'10',nov:'11',dec:'12'};var m=String(p||'').match(/([a-z]+)[\-\s]+(\d{4})/i);return m&&M[m[1].toLowerCase().slice(0,3)]?m[2]+'-'+M[m[1].toLowerCase().slice(0,3)]:'';}
+function defaultAccMonth(){return files.map(function(f){return periodYM(f.period);}).filter(Boolean).sort().pop()||'';}
+function metaFor(r){
+  var m=rowMeta[r.rowKey]||{}, ym=META.accMonth||defaultAccMonth(), mmyy=ym?ym.slice(5,7)+ym.slice(2,4):'';
+  return {invType:m.type!==undefined?m.type:(MEM.type[r.project]||'Normal'),
+    grouping:m.grp||'',
+    expMonth:m.exp!==undefined?m.exp:(ym&&periodYM(r.period)===ym?'This Month':'Month Before'),
+    pic:META.pic, jeAccrue:META.jeAcc, jeReverse:META.jeRev,
+    codeCompany:m.code!==undefined?m.code:(MEM.code[r.company]||''),
+    lineMemo:mmyy?'Accrued Income_'+mmyy:'', subject:mmyy?r.project+' / Please approve accrue income '+mmyy:''};
+}
+function opts(list,sel,blank){return(blank?'<option value="">'+blank+'</option>':'')+list.map(function(v){return'<option'+(v===sel?' selected':'')+'>'+esc(v)+'</option>';}).join('');}
+function renderMeta(){
+  var card=document.getElementById('metaCard');var rows=getRows().filter(function(r){return rowSelected[r.rowKey]!==false;});
+  if(!files.length||!rows.length){card.style.display='none';return;}card.style.display='block';
+  var am=document.getElementById('mAccMonth');if(!META.accMonth)am.value=defaultAccMonth();
+  document.getElementById('mPic').value=META.pic;document.getElementById('mJeAcc').value=META.jeAcc;document.getElementById('mJeRev').value=META.jeRev;
+  document.getElementById('mGrpAll').innerHTML=opts(GROUPINGS,'','— เลือกเพื่อใช้กับทุกบรรทัด —');
+  document.getElementById('metaBody').innerHTML=rows.map(function(r){var m=metaFor(r),k=esc(r.rowKey).replace(/"/g,'&quot;');
+    return'<tr><td>'+esc(r.project)+'</td><td>'+esc(r.company)+'</td><td>'+esc(r.detail)+'</td>'+
+      '<td><select data-rk="'+k+'" data-f="type" onchange="onMetaRow(this)">'+opts(INV_TYPES,m.invType)+'</select></td>'+
+      '<td><select data-rk="'+k+'" data-f="grp" onchange="onMetaRow(this)">'+opts(GROUPINGS,m.grouping,'-Select-')+'</select></td>'+
+      '<td><select data-rk="'+k+'" data-f="exp" onchange="onMetaRow(this)">'+opts(['Month Before','This Month'],m.expMonth)+'</select></td>'+
+      '<td><input type="text" data-rk="'+k+'" data-f="code" value="'+esc(m.codeCompany).replace(/"/g,'&quot;')+'" placeholder="BP Code" onchange="onMetaRow(this)" style="width:120px"></td></tr>';}).join('');
+}
+function onMetaRow(el){
+  var k=el.dataset.rk,f=el.dataset.f,v=el.value.trim();(rowMeta[k]=rowMeta[k]||{})[f]=v;
+  var r=getRows().filter(function(x){return x.rowKey===k;})[0];
+  if(r&&f==='code'){if(v)MEM.code[r.company]=v;else delete MEM.code[r.company];saveMem();}
+  if(r&&f==='type'){MEM.type[r.project]=v;saveMem();}
+}
+function onMetaGlobal(){
+  var am=document.getElementById('mAccMonth').value;
+  if(am!==(META.accMonth||defaultAccMonth())){META.accMonth=am;Object.keys(rowMeta).forEach(function(k){delete rowMeta[k].exp;});}
+  META.pic=document.getElementById('mPic').value.trim();META.jeAcc=document.getElementById('mJeAcc').value.trim();META.jeRev=document.getElementById('mJeRev').value.trim();
+  saveMem();renderMeta();
+}
+function setGroupingAll(v){if(!v)return;getRows().forEach(function(r){(rowMeta[r.rowKey]=rowMeta[r.rowKey]||{}).grp=v;});renderMeta();}
+function renderDl(){renderMeta();var card=document.getElementById('dlCard');if(!files.length){card.style.display='none';return;}card.style.display='block';var rows=getRows().filter(function(r){return rowSelected[r.rowKey]!==false;});var hasT=!!templateBuf;document.getElementById('fo').textContent=rows.length&&hasT?outFname(rows):(hasT?'':'⚠ กรุณาอัปโหลด Template ด้วย');var btn=document.getElementById('btnDl');btn.disabled=!rows.length||!hasT;btn.textContent=!hasT?'⬇ รอ Template...':rows.length?'⬇ Download Detail Accrued Form':'⬇ ยังไม่ได้เลือกแถว';}
 
 // ── Download ─────────────────────────────────
 async function downloadExcel(){
@@ -907,7 +987,7 @@ async function downloadExcel(){
   var btn=document.getElementById('btnDl'),sm=document.getElementById('sm');
   btn.disabled=true; sm.textContent='⏳ กำลังสร้างไฟล์...';
   try {
-    var zipBytes = await buildOutputXlsx(templateBuf, selectedRows);
+    var zipBytes = await buildOutputXlsx(templateBuf, selectedRows.map(function(r){return Object.assign({}, r, metaFor(r));}));
     var blob = new Blob([zipBytes], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
