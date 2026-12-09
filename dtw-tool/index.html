@@ -81,6 +81,24 @@
     .divider { border: none; border-top: 1px solid var(--prtr-border); margin: 20px 0; }
     .info-row { font-size: 12px; color: var(--prtr-text-subtle); display: flex; gap: 7px; align-items: flex-start; }
     #statusMsg { font-size: 13px; margin-top: 10px; }
+    .mode-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+    .mode-tab { font:inherit; font-size:13px; font-weight:600; padding:9px 16px; border-radius:7px; border:1px solid var(--prtr-border-strong); background:#fff; color:var(--prtr-text); cursor:pointer; }
+    .mode-tab:hover { background:var(--prtr-surface-hover); }
+    .mode-tab.active { background:var(--prtr-btn-primary-bg); border-color:var(--prtr-btn-primary-bg); color:#fff; }
+    .set-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:10px 14px; }
+    .set-grid label, .fld label { display:block; font-size:12px; color:var(--prtr-text-muted); margin-bottom:4px; }
+    .set-grid input, .fld input, .fld select, table.preview-table input, table.preview-table select { width:100%; font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--prtr-border-strong); border-radius:6px; background:#fff; color:var(--prtr-text); }
+    .sub-title { font-size:12.5px; font-weight:600; color:var(--prtr-text); margin:14px 0 6px; }
+    .btn-sm { font:inherit; font-size:12.5px; padding:6px 12px; border-radius:6px; border:1px solid var(--prtr-border-strong); background:#fff; color:var(--prtr-text); cursor:pointer; }
+    .btn-sm:hover { background:var(--prtr-surface-hover); }
+    .radio-row { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:13px; margin:4px 0 8px; }
+    .radio-row label { display:flex; align-items:center; gap:6px; cursor:pointer; }
+    .ok-box { background:var(--prtr-success-bg); border:1px solid var(--prtr-success); color:var(--prtr-success-text); border-radius:8px; padding:10px 12px; font-size:12.5px; margin-top:10px; }
+    .dl-row { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
+    .dl-row a { display:inline-flex; align-items:center; gap:6px; background:var(--prtr-success); border-radius:8px; color:#fff; font-size:13.5px; font-weight:600; padding:10px 16px; text-decoration:none; }
+    .scroll-box { max-height:420px; overflow:auto; border:1px solid var(--prtr-border); border-radius:8px; margin-top:10px; }
+    .scroll-box table.preview-table { margin-top:0; }
+    .muted { color:var(--prtr-text-muted); font-size:12px; }
   </style>
 </head>
 <body>
@@ -92,7 +110,7 @@
 </header>
 <div class="wrap">
   <h1>📑 DTW Head/Line Auto-Fill</h1>
-  <p class="subtitle">กรอกไฟล์ Head/Line สำหรับนำเข้า SAP DTW จาก GL_Invoice โดยอัตโนมัติ พร้อม reconcile กับไฟล์ต้นทางก่อนดาวน์โหลด — รูปแบบไฟล์ template จะไม่ถูกเปลี่ยนแปลงเลย มีแค่การกรอกข้อมูลเท่านั้น</p>
+  <p class="subtitle">สร้างไฟล์ DTW (Head/Line + Head.txt / Line.txt) สำหรับนำเข้า SAP B1 จากไฟล์ Detail of Invoice หรือ GL_Invoice ทำใบย้อนเดือน และเติมเลข invoice กลับเข้าไฟล์ Detail — ชีตอื่นในไฟล์ template ไม่ถูกแก้ไข</p>
 
   <div class="layout">
     <div class="sidebar">
@@ -120,6 +138,101 @@
     </div>
 
     <div class="main-col">
+      <div class="mode-tabs" role="tablist">
+        <button class="mode-tab active" data-mode="detail" type="button">📗 สร้าง DTW จาก Detail (สูตร GL)</button>
+        <button class="mode-tab" data-mode="gl" type="button">📘 สร้าง DTW จาก GL_Invoice</button>
+        <button class="mode-tab" data-mode="fill" type="button">🔢 เติมเลข invoice กลับ</button>
+      </div>
+
+      <!-- ════════ โหมด: จาก Detail (สูตร GL) ════════ -->
+      <div id="modeDetail">
+        <div class="mapping-section">
+          <div class="mapping-title">1️⃣ ไฟล์ DTW เดือนก่อน (ใช้เป็น template)</div>
+          <div class="mapping-desc">เช่น DTW_SIEMENS_October2026.xlsx ที่กรอกแล้ว — ใช้คัดรูปแบบไฟล์ และค่าของลูกค้าแต่ละ CardCode (TaxID, ที่อยู่, ธนาคาร, เครดิตเทอม, Series) ชีตอื่นไม่แก้ไข</div>
+          <div class="mapping-drop" id="dTplDrop" style="margin-top:10px">📂 คลิกหรือลากไฟล์ DTW เดือนก่อนมาวาง</div>
+          <input type="file" id="dTplInput" accept=".xlsx" style="display:none">
+          <div class="mapping-status" id="dTplStatus"></div>
+        </div>
+
+        <div class="mapping-section disabled" id="dDetSection">
+          <div class="mapping-title">2️⃣ ไฟล์ Detail of Invoice เดือนนี้</div>
+          <div class="mapping-desc">ยอดต่อบัญชีมาจากบล็อกสูตร GL ใต้ตาราง (แถวรหัส 4112xxxx) คำนวณรายคน ทุกชีตที่มีบล็อกนี้ — แถวที่ PO เป็น Pending จะไม่ใส่ใน DTW</div>
+          <div class="mapping-drop" id="dDetDrop" style="margin-top:10px">📂 คลิกหรือลากไฟล์ Detail of Invoice มาวาง</div>
+          <input type="file" id="dDetInput" accept=".xlsx,.xlsm" style="display:none">
+          <div class="mapping-status" id="dDetStatus"></div>
+        </div>
+
+        <div class="mapping-section disabled" id="dSetSection">
+          <div class="mapping-title">3️⃣ ตั้งค่าลูกค้า (Client Profile)</div>
+          <div class="mapping-desc" id="dProfileNote">ค่าที่เลือกจะจำไว้ในเบราว์เซอร์นี้ (ไม่ส่งขึ้นเว็บ) ครั้งหน้าใช้ต่อได้เลย</div>
+          <div class="set-grid" style="margin-top:12px">
+            <div><label>เดือนของ DTW (DocDate = สิ้นเดือน)</label><input type="month" id="dMonth"></div>
+            <div><label>Series ใบกำกับภาษี (Vat)</label><input id="dSerVat"></div>
+            <div><label>Series ใบ Memo</label><input id="dSerMemo"></div>
+            <div><label>บัญชีเบิกคืน (Memo)</label><input id="dMemoAcct"></div>
+          </div>
+          <div class="sub-title">Cost Center → CardCode</div>
+          <div id="dCardMap"></div>
+          <div class="sub-title">กลุ่มพิเศษ (รวมทั้งกลุ่มเป็น 1 ใบ ไม่แยกตาม PO / Line Manager)</div>
+          <div id="dGroups"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+            <button class="btn-sm" id="dAddGroup" type="button">+ เพิ่มกลุ่มพิเศษ</button>
+            <button class="btn-sm" id="dProfExport" type="button">⬇ ส่งออก profile (.json)</button>
+            <button class="btn-sm" id="dProfImportBtn" type="button">⬆ นำเข้า profile</button>
+            <input type="file" id="dProfImport" accept=".json" style="display:none">
+          </div>
+        </div>
+
+        <div class="mapping-section disabled" id="dBackSection">
+          <div class="mapping-title">4️⃣ ใบย้อนเดือน (ไม่บังคับ)</div>
+          <div class="mapping-desc">อัพโหลดไฟล์ Detail ของเดือนก่อน ๆ — ระบบหาแถวที่คอลัมน์ INVOICE ยังว่างแต่มียอด แถวที่ยังเป็น Pending PO ให้กรอกเลข PO ก่อนจึงจะเลือกได้</div>
+          <div class="mapping-drop" id="dOldDrop" style="margin-top:10px">📂 คลิกหรือลากไฟล์ Detail เดือนก่อนมาวาง (หลายไฟล์ได้)</div>
+          <input type="file" id="dOldInput" accept=".xlsx,.xlsm" multiple style="display:none">
+          <div class="mapping-status" id="dOldStatus"></div>
+          <div id="dOldBody"></div>
+        </div>
+
+        <div class="mapping-section disabled" id="dPrevSection">
+          <div class="mapping-title">5️⃣ ตรวจสอบ แล้วดาวน์โหลด</div>
+          <div class="mapping-desc">ยอดก่อน VAT ต้องเท่ากับไฟล์ Detail ทั้งรายคน รายใบ และยอดรวม ถ้ามีข้อผิดพลาดจะยังดาวน์โหลดไม่ได้</div>
+          <button class="btn-main" id="dBtnPreview" type="button" style="margin-top:10px">🔍 สร้างและตรวจสอบ</button>
+          <div id="dPreview"></div>
+        </div>
+      </div>
+
+      <!-- ════════ โหมด: เติมเลข invoice กลับ ════════ -->
+      <div id="modeFill" style="display:none">
+        <div class="mapping-section">
+          <div class="mapping-title">1️⃣ ไฟล์ Detail of Invoice ที่จะเติมเลข</div>
+          <div class="mapping-desc">ไฟล์เดียวกับที่ใช้สร้าง DTW — ระบบแบ่งใบด้วยกฎเดียวกัน (ใช้ profile ที่จำไว้) แล้วเติมเลขลงคอลัมน์ INVOICE / MEMO ของทุกแถวในใบนั้น เก็บไฟล์เดิมไว้เป็น backup ด้วย</div>
+          <div class="mapping-drop" id="fDetDrop" style="margin-top:10px">📂 คลิกหรือลากไฟล์ Detail of Invoice มาวาง</div>
+          <input type="file" id="fDetInput" accept=".xlsx,.xlsm" style="display:none">
+          <div class="mapping-status" id="fDetStatus"></div>
+        </div>
+        <div class="mapping-section disabled" id="fSapSection">
+          <div class="mapping-title">2️⃣ ไฟล์เลข invoice ที่ export จาก SAP</div>
+          <div class="mapping-desc">ต้องมีคอลัมน์เลขเอกสาร (เช่น Inv No./ CN No.) และยอดก่อน VAT (เช่น Amt BF Vat) — ถ้ามี Book Month / Doc Type จะใช้ช่วยจับคู่</div>
+          <div class="mapping-drop" id="fSapDrop" style="margin-top:10px">📂 คลิกหรือลากไฟล์เลข invoice จาก SAP มาวาง</div>
+          <input type="file" id="fSapInput" accept=".xlsx,.xls,.csv" style="display:none">
+          <div class="mapping-status" id="fSapStatus"></div>
+        </div>
+        <div class="mapping-section disabled" id="fRunSection">
+          <div class="mapping-title">3️⃣ จับคู่ แล้วดาวน์โหลดไฟล์ Detail ที่เติมเลขแล้ว</div>
+          <div class="set-grid" style="margin-top:10px">
+            <div class="fld"><label>Client Profile</label><select id="fProfile"></select></div>
+            <div class="fld"><label>Book Month (MMYY)</label><input id="fBook" placeholder="เช่น 1126"></div>
+          </div>
+          <div class="radio-row" style="margin-top:10px">
+            <label><input type="radio" name="fScope" value="all" checked> ทุกแถว (DTW เดือนปกติ)</label>
+            <label><input type="radio" name="fScope" value="blank"> เฉพาะแถวที่ INVOICE ยังว่าง (ใบย้อนเดือน)</label>
+          </div>
+          <button class="btn-main" id="fBtnMatch" type="button">🔗 จับคู่เลข invoice</button>
+          <div id="fResult"></div>
+        </div>
+      </div>
+
+      <!-- ════════ โหมด: จาก GL_Invoice (แบบเดิม) ════════ -->
+      <div id="modeGL" style="display:none">
       <!-- Step 1: DTW template -->
       <div class="mapping-section" id="templateSection">
         <div class="mapping-header">
@@ -226,6 +339,7 @@
         </div>
         <div id="statusMsg"></div>
       </div>
+      </div><!-- /modeGL -->
 
       <hr class="divider">
       <div class="info-row">🔒 ทำงานในเบราว์เซอร์ทั้งหมด ไม่มีการอัปโหลดไฟล์ไปที่เซิร์ฟเวอร์ใดๆ</div>
@@ -233,14 +347,18 @@
   </div>
 </div>
 
-<script src="excel.js?v=20261008d"></script>
-<script src="sheetmodel.js?v=20261008d"></script>
-<script src="lookups.js?v=20261008d"></script>
-<script src="glinvoice.js?v=20261008d"></script>
-<script src="dtwfill.js?v=20261008d"></script>
-<script src="reconcile.js?v=20261008d"></script>
-<script src="verify.js?v=20261008d"></script>
-<script src="app.js?v=20261008d"></script>
+<script src="excel.js?v=20261209a"></script>
+<script src="sheetmodel.js?v=20261209a"></script>
+<script src="lookups.js?v=20261209a"></script>
+<script src="glinvoice.js?v=20261209a"></script>
+<script src="dtwfill.js?v=20261209a"></script>
+<script src="reconcile.js?v=20261209a"></script>
+<script src="verify.js?v=20261209a"></script>
+<script src="app.js?v=20261209a"></script>
+<script src="detailgl.js?v=20261209a"></script>
+<script src="dtwbuild.js?v=20261209a"></script>
+<script src="fillback.js?v=20261209a"></script>
+<script src="modedetail.js?v=20261209a"></script>
 <footer class="prtr-footer">OSInvoice Tools สำหรับทีม PRTR</footer>
 </body>
 </html>

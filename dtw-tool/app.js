@@ -406,6 +406,19 @@ $('btnRun').addEventListener('click', async function () {
     dlBtn.download = 'DTW_filled_' + Date.now() + '.xlsx';
     dlBtn.classList.add('show');
 
+    // Head.txt / Line.txt (tab คั่น, cp874) จากแถวที่เพิ่งกรอก — เหมือนโหมด Detail
+    try {
+      var hPart = dbReadHL(result.headXml, state.templateSst), lPart = dbReadHL(result.lineXml, state.templateSst);
+      var ht = buildDTWTxt(hPart, hPart.data), lt = buildDTWTxt(lPart, lPart.data);
+      ['txtHead', 'txtLine'].forEach(function (id) { var o = $(id); if (o) o.remove(); });
+      [['txtHead', ht, 'Head.txt'], ['txtLine', lt, 'Line.txt']].forEach(function (x) {
+        var a = document.createElement('a'); a.id = x[0]; a.className = 'btn-dl show'; a.textContent = '⬇ ' + x[2];
+        a.href = URL.createObjectURL(new Blob([x[1].bytes])); a.download = x[2]; dlBtn.parentNode.appendChild(a);
+      });
+      var rk = Object.keys(Object.assign({}, ht.replaced, lt.replaced));
+      if (rk.length) result.warnings.push('Head.txt/Line.txt: ตัวอักษรที่ cp874 ไม่รองรับ ถอดเป็น ASCII แล้ว: ' + rk.join(' '));
+    } catch (txtErr) { result.warnings.push('สร้าง Head.txt / Line.txt ไม่ได้: ' + txtErr.message); }
+
     var warnHtml = result.warnings.length
       ? '<div class="warn-box">⚠️ มีจุดที่ควรตรวจสอบก่อนใช้ไฟล์จริง (' + result.warnings.length + ' รายการ):<br>' + result.warnings.map(esc).join('<br>') + '</div>'
       : '';

@@ -5,20 +5,35 @@
 // ══════════════════════════════════════════════════════
 
 function parseZipEntries(buf) {
-  var b = new Uint8Array(buf);
-  var entries = {};
+  // อ่านจาก central directory (ขนาดไฟล์ถูกต้องเสมอ แม้ไฟล์ที่ LibreOffice / โปรแกรมอื่นบันทึก)
+  var b = new Uint8Array(buf), entries = {};
+  var u16 = function(o){return b[o]|(b[o+1]<<8);}, u32 = function(o){return (b[o]|(b[o+1]<<8)|(b[o+2]<<16)|(b[o+3]<<24))>>>0;};
+  var eocd = -1;
+  for (var e = b.length - 22; e >= Math.max(0, b.length - 65557); e--) {
+    if (b[e]===0x50 && b[e+1]===0x4B && b[e+2]===0x05 && b[e+3]===0x06) { eocd = e; break; }
+  }
+  if (eocd >= 0) {
+    var n = u16(eocd + 10), p = u32(eocd + 16);
+    for (var k = 0; k < n && p + 46 <= b.length && u32(p) === 0x02014b50; k++) {
+      var method = u16(p + 10), csize = u32(p + 20), usize = u32(p + 24);
+      var fnlen = u16(p + 28), exlen = u16(p + 30), cmlen = u16(p + 32), lho = u32(p + 42);
+      var fname = new TextDecoder().decode(b.slice(p + 46, p + 46 + fnlen));
+      var dstart = lho + 30 + u16(lho + 26) + u16(lho + 28);
+      entries[fname] = {method, csize, usize, dstart};
+      p += 46 + fnlen + exlen + cmlen;
+    }
+    if (Object.keys(entries).length) return entries;
+  }
   var i = 0;
   while (i < b.length - 4) {
+    // Local file header: PK\x03\x04
     if (b[i]===0x50 && b[i+1]===0x4B && b[i+2]===0x03 && b[i+3]===0x04) {
-      var method = b[i+8] | (b[i+9]<<8);
-      var csize  = b[i+18]|(b[i+19]<<8)|(b[i+20]<<16)|(b[i+21]<<24);
-      var usize  = b[i+22]|(b[i+23]<<8)|(b[i+24]<<16)|(b[i+25]<<24);
-      var fnlen  = b[i+26]|(b[i+27]<<8);
-      var exlen  = b[i+28]|(b[i+29]<<8);
-      var dstart = i + 30 + fnlen + exlen;
-      var fname  = new TextDecoder().decode(b.slice(i+30, i+30+fnlen));
-      entries[fname] = {method, csize, usize, dstart};
-      i = dstart + csize;
+      var method2 = u16(i+8), csize2 = u32(i+18), usize2 = u32(i+22);
+      var fnlen2 = u16(i+26), exlen2 = u16(i+28);
+      var dstart2 = i + 30 + fnlen2 + exlen2;
+      var fname2 = new TextDecoder().decode(b.slice(i+30, i+30+fnlen2));
+      entries[fname2] = {method: method2, csize: csize2, usize: usize2, dstart: dstart2};
+      i = dstart2 + csize2;
     } else { i++; }
   }
   return entries;
@@ -161,6 +176,8 @@ function decodeXmlEntities(s) {
   return String(s || '')
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&#x([0-9a-fA-F]+);/g, function (_, h) { return String.fromCodePoint(parseInt(h, 16)); })
+    .replace(/&#(\d+);/g, function (_, d) { return String.fromCodePoint(parseInt(d, 10)); })
     .replace(/&amp;/g, '&');
 }
 
