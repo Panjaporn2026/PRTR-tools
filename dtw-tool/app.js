@@ -123,6 +123,7 @@ async function buildPrevCustomers(wb, sst) {
       var c = {
         code: normText(v.CardCode), name: normText(v.CardName), taxId: normText(v.FederalTaxID), address: raw(v.Address),
         address2: raw(v.U_Address), phone: normText(v.U_Telephone), zip: normText(v.U_KN_ZipCode), paymentGroupCode: normText(v.PaymentGroupCode),
+        payToCode: raw(v.PayToCode),
         creditDays: d1 && d2 ? Math.round((d2 - d1) / 86400000) : null
       };
       var pk = projByDoc[String(v.DocNum)];
@@ -302,7 +303,19 @@ $('btnPreview').addEventListener('click', function () {
   if (!state.mappedRows) { alert('กรุณาอัปโหลดและเลือกตัวเลือกให้ครบก่อน'); return; }
   try {
     state.invoices = buildInvoiceGroups(state.mappedRows, state.groupingKeyCol, state.refNoCol, state.noVatIncomeAccounts);
+    if (!$('docDateInput').value) {   // ค่าเริ่มต้น: วันสิ้นเดือนของงวดล่าสุด
+      var last = null;
+      state.invoices.forEach(function (inv) { try { var pp = parsePeriod(inv.period); var k = pp.year * 12 + pp.month; if (!last || k > last.k) last = { k: k, y: pp.year, m: pp.month }; } catch (e) {} });
+      if (last) $('docDateInput').value = last.y + '-' + pad2(last.m) + '-' + pad2(lastDayOfMonth(last.y, last.m));
+    }
     renderPreview();
+    var emptyKey = state.mappedRows.filter(function (e) { return !normText(e.row.get(state.groupingKeyCol)); });
+    if (emptyKey.length) {
+      var amt = emptyKey.reduce(function (s, e) { return s + signedAmount(e.row); }, 0);
+      var who = Array.from(new Set(emptyKey.map(function (e) { return normText(e.row.get('Alternate ID')) || normText(e.row.get('NAME')); }).filter(Boolean)));
+      $('previewBody').insertAdjacentHTML('afterbegin', '<div class="warn-box err">⚠️ มี ' + emptyKey.length + ' บรรทัด (ยอดรวม ' + amt.toLocaleString('en-US', { maximumFractionDigits: 2 }) +
+        ') ที่คอลัมน์ "' + esc(state.groupingKeyCol) + '" ว่าง จึงไม่ได้ออกใบ' + (who.length ? ': ' + esc(who.slice(0, 15).join(', ')) + (who.length > 15 ? ' ...' : '') : '') + '</div>');
+    }
     enableSection('runSection');
     $('btnRun').disabled = false;
   } catch (e) {
@@ -393,6 +406,9 @@ $('btnRun').addEventListener('click', async function () {
     var headXmlOrig = await getSheetXml(state.templateWb, 'Head');
     var lineXmlOrig = await getSheetXml(state.templateWb, 'Line');
 
+    var dd = $('docDateInput').value;   // yyyy-mm-dd
+    var cm = document.querySelector('input[name="contactMode"]:checked');
+    state.lookups.opts = { docDate: dd ? dd.replace(/-/g, '') : '', contactMode: cm ? cm.value : 'blank' };
     var result = fillHeadLine(headXmlOrig, lineXmlOrig, state.invoices, state.lookups, state.templateSst);
 
     var headCheck = verifyWrites(result.headXml, result.headWrites);

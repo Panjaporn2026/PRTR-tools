@@ -82,7 +82,10 @@ function buildInvoiceRecord(invoice, docNum, lookups, sample) {
     : { name: invoice.invoiceSentTo, code: '', taxId: '', address: '', paymentDueName: '' };
 
   var period = parsePeriod(invoice.period);
-  var docDate = ymd(period.year, period.month, lastDayOfMonth(period.year, period.month));
+  var opts = lookups.opts || {};
+  // วันที่ออกใบ: ใช้วันที่ผู้ใช้เลือก (ใบย้อนเดือนก็ใช้วันนี้ด้วย) -- BookMonth/ItemDescription ยังเป็นเดือนค่าใช้จ่าย
+  var docDate = /^\d{8}$/.test(opts.docDate || '') ? opts.docDate : ymd(period.year, period.month, lastDayOfMonth(period.year, period.month));
+  var docY = +docDate.slice(0, 4), docM = +docDate.slice(4, 6), docD = +docDate.slice(6, 8);
   var bookMonth = pad2(period.month) + String(period.year).slice(-2);
   var bookYear = String(period.year);
 
@@ -92,7 +95,7 @@ function buildInvoiceRecord(invoice, docNum, lookups, sample) {
     warnings.push('เงื่อนไข credit term "' + customer.paymentDueName + '" ของลูกค้า "' + customer.name + '" ไม่ใช่รูปแบบ "N Days" -- กรุณาคำนวณ/กรอก Due Date เองสำหรับ invoice ' + invoice.groupKey);
     docDueDate = docDate; // placeholder, flagged above -- never silently computed as a real due date
   } else {
-    var due = new Date(period.year, period.month - 1, lastDayOfMonth(period.year, period.month));
+    var due = new Date(docY, docM - 1, docD);
     due.setDate(due.getDate() + creditDays);
     docDueDate = ymd(due.getFullYear(), due.getMonth() + 1, due.getDate());
   }
@@ -112,7 +115,7 @@ function buildInvoiceRecord(invoice, docNum, lookups, sample) {
     : round2(invoice.lines.reduce(function (s, l) { return s + round2(l.amount * 1.07); }, 0));
 
   var zip = (prev && prev.zip) || guessZipFromAddress(customer.address);
-  if (!zip) warnings.push('ไม่พบรหัสไปรษณีย์จากที่อยู่ลูกค้า "' + customer.name + '" -- กรุณากรอกเอง (invoice ' + invoice.groupKey + ')');
+  if (!zip && !prev) warnings.push('ไม่พบรหัสไปรษณีย์จากที่อยู่ลูกค้า "' + customer.name + '" -- กรุณากรอกเอง (invoice ' + invoice.groupKey + ')');
 
   var itemDescription = "PRTR Group Public Company Limited's outsourcing service fee as follows:\r\nMonth: " + MONTH_NAMES_EN[period.month - 1] + ' ' + period.year + '.';
 
@@ -128,11 +131,11 @@ function buildInvoiceRecord(invoice, docNum, lookups, sample) {
   headValues[HEAD_COL.Series] = { type: 'text', value: series };
   headValues[HEAD_COL.TaxDate] = { type: 'text', value: docDate };
   headValues[HEAD_COL.FederalTaxID] = { type: 'text', value: customer.taxId };
-  headValues[HEAD_COL.PayToCode] = { type: 'text', value: sample.payToCode || 'Head Office' };
+  headValues[HEAD_COL.PayToCode] = { type: 'text', value: (prev && prev.payToCode) || sample.payToCode || 'Head Office' };
   headValues[HEAD_COL.Address] = { type: 'text', value: customer.address };
   headValues[HEAD_COL.Address2] = { type: 'text', value: prev && prev.address2 ? prev.address2 : customer.address };
   if (prev && prev.phone) headValues[HEAD_COL.Telephone] = { type: 'text', value: prev.phone };
-  headValues[HEAD_COL.ContactPerson] = { type: 'text', value: invoice.lineManager || '' };
+  headValues[HEAD_COL.ContactPerson] = { type: 'text', value: opts.contactMode === 'lm' ? (invoice.lineManager || '') : '' };
   headValues[HEAD_COL.ItemDescription] = { type: 'text', value: itemDescription };
   headValues[HEAD_COL.BookMonth] = { type: 'text', value: bookMonth };
   headValues[HEAD_COL.BookYear] = { type: 'text', value: bookYear };

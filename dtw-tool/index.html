@@ -297,6 +297,17 @@
           <div class="an-cols-label">ที่มาของ Reference No. (NumAtCard)</div>
           <div class="an-cols-list" id="refNoList"></div>
         </div>
+        <div class="autoname-cols">
+          <div class="an-cols-label">วันที่ออกใบ (DocDate / TaxDate) — ใช้กับทุกใบรวมใบย้อนเดือน · Due Date = วันที่นี้ + credit term</div>
+          <div class="an-cols-list"><input type="date" id="docDateInput" style="padding:6px 8px;border:1px solid #ddd;border-radius:6px;font-family:inherit"> <span style="font-size:12px;color:#777">ว่างไว้ = วันสิ้นเดือนของงวดล่าสุด</span></div>
+        </div>
+        <div class="autoname-cols">
+          <div class="an-cols-label">ผู้ติดต่อ (U_Contact)</div>
+          <div class="an-cols-list">
+            <label class="an-col-chip"><input type="radio" name="contactMode" value="blank" checked> เว้นว่าง (กรอกเอง)</label>
+            <label class="an-col-chip"><input type="radio" name="contactMode" value="lm"> ใช้ Line Manager จากไฟล์ GL</label>
+          </div>
+        </div>
         <div class="autoname-cols" id="noVatWrap" style="display:none">
           <div class="an-cols-label">Income account ที่ควรแยกเป็น invoice ไม่มี Vat ต่างหาก (ถ้ามี)</div>
           <div class="an-cols-list" id="noVatList"></div>
@@ -347,18 +358,18 @@
   </div>
 </div>
 
-<script src="excel.js?v=20261210a"></script>
-<script src="sheetmodel.js?v=20261210a"></script>
-<script src="lookups.js?v=20261210a"></script>
-<script src="glinvoice.js?v=20261210a"></script>
-<script src="dtwfill.js?v=20261210a"></script>
-<script src="reconcile.js?v=20261210a"></script>
-<script src="verify.js?v=20261210a"></script>
-<script src="app.js?v=20261210a"></script>
-<script src="detailgl.js?v=20261210a"></script>
-<script src="dtwbuild.js?v=20261210a"></script>
-<script src="fillback.js?v=20261210a"></script>
-<script src="modedetail.js?v=20261210a"></script>
+<script src="excel.js?v=20261210b"></script>
+<script src="sheetmodel.js?v=20261210b"></script>
+<script src="lookups.js?v=20261210b"></script>
+<script src="glinvoice.js?v=20261210b"></script>
+<script src="dtwfill.js?v=20261210b"></script>
+<script src="reconcile.js?v=20261210b"></script>
+<script src="verify.js?v=20261210b"></script>
+<script src="app.js?v=20261210b"></script>
+<script src="detailgl.js?v=20261210b"></script>
+<script src="dtwbuild.js?v=20261210b"></script>
+<script src="fillback.js?v=20261210b"></script>
+<script src="modedetail.js?v=20261210b"></script>
 <footer class="prtr-footer">OSInvoice Tools สำหรับทีม PRTR</footer>
 </body>
 </html>
