@@ -154,12 +154,12 @@ body.loop-mode #dlCard{display:none !important;}
         <div style="overflow-x:auto"><table>
           <thead><tr>
             <th style="width:28px"><input type="checkbox" id="selAll" onchange="selAll(this.checked)" checked style="cursor:pointer;"></th>
-            <th>บริษัท / Detail</th><th>คน</th><th>Salary</th><th>SSF</th><th>PVF</th><th>Health</th><th>Check up</th><th>Allowance (Fix)</th><th>Other Income</th><th>OT</th><th>Commission</th><th>Incentive</th><th>Bonus</th><th>Non-Fix</th><th>Fee</th><th>Total Inv</th><th></th>
+            <th>บริษัท / Detail</th><th>คน</th><th>Salary</th><th>Salary - no fee</th><th>SSF</th><th>PVF</th><th>Health</th><th>Check up</th><th>Allowance (Fix)</th><th>Other Income</th><th>OT</th><th>Commission</th><th>Incentive</th><th>Bonus</th><th>Non-Fix</th><th>Fee</th><th>Total Inv</th><th></th>
           </tr></thead>
           <tbody id="pb"></tbody>
           <tfoot><tr id="pf" style="display:none">
             <td></td><td><b>รวมที่เลือก</b></td>
-            <td id="f0" class="n"></td><td id="f1" class="n"></td><td id="f2" class="n"></td><td id="f3" class="n"></td><td id="f4" class="n"></td>
+            <td id="f0" class="n"></td><td id="f1" class="n"></td><td id="fNF" class="n"></td><td id="f2" class="n"></td><td id="f3" class="n"></td><td id="f4" class="n"></td>
             <td id="f5" class="n"></td><td id="f6" class="n"></td><td id="f7" class="n"></td><td id="f8" class="n"></td><td id="f9" class="n"></td><td id="f10" class="n"></td><td id="f11" class="n"></td>
             <td id="f12" class="n"></td><td id="f13" class="n"></td><td></td>
           </tr></tfoot>
@@ -454,7 +454,7 @@ function concat(parts) {
 // skill — change both together.
 // form column <- field (GL code in row 3 of the form); E..AD = the 26 GL codes in the same order as tab 2's CODES
 var FORM_AMT = ['E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','AA','AB','AC','AD'];
-var FORM_COL = {E:'salary',G:'ssf',H:'pvf',I:'health',J:'severance',K:'alwFix',L:'otherInc',M:'ot',N:'commission',O:'bonus',
+var FORM_COL = {E:'salary',F:'salaryNoFee',G:'ssf',H:'pvf',I:'health',J:'severance',K:'alwFix',L:'otherInc',M:'ot',N:'commission',O:'bonus',
   P:'reimburse',Q:'incentive',R:'checkup',S:'tempSalary',T:'awards',U:'uniform',V:'travelFixed',W:'training',X:'eventRoom',
   Y:'alwNonFix',Z:'otherExp',AA:'fee'};
 // the 26 amounts (E..AD) exactly as the form writes them
@@ -762,6 +762,7 @@ function parseDetailAoA(filename, aoa) {
     training:findCol(H,['Training &\ncertificate testing','Training & certificate testing','Training and \nLic test fee']),
     otherExp:findCol(H,['Other expense 3','Other expenses']),
     tempSalary:findCol(H,['One Month Notice','Temp Salary']),
+    replacement:findCol(H,['Replacement']), // → Salary - no fee (41120102A)
     transport:findCol(H,['Transport']),
     mobileNoSSO:findCol(H,['Mobile (No SSO)']),
     food:findCol(H,['Food']),
@@ -850,7 +851,7 @@ function parseDetailAoA(filename, aoa) {
       bonus:v(row,C.bonus)-v(row,C.bonusDeduct),awards:v(row,C.awards)-v(row,C.awardDeductNTax)-v(row,C.awardDeduct),severance:v(row,C.severance),
       checkup:v(row,C.healthCheck)+v(row,C.preMedical)+v(row,C.annualMedical)+v(row,C.checkUpPhysical),
       uniform:v(row,C.uniform)-v(row,C.uniformDeduct),eventRoom:v(row,C.eventRoom),
-      training:v(row,C.training),otherExp:v(row,C.otherExp),tempSalary:v(row,C.tempSalary),
+      training:v(row,C.training),otherExp:v(row,C.otherExp),tempSalary:v(row,C.tempSalary),salaryNoFee:v(row,C.replacement),
       otherInc:v(row,C.workmenFund),
       gb:gbCols.reduce(function(o,i){o['gb:'+String(H[i]).replace(/\s+/g,' ').trim()]=norm(H[i])==='po date'?poMonth(row[i]):s(row,i);return o;},{}),
     });
@@ -858,7 +859,7 @@ function parseDetailAoA(filename, aoa) {
   if(!emps.length)throw new Error('ไม่พบข้อมูลพนักงาน'+(aoa.noCalc?NOCALC_MSG:''));
   // Every employee's categories must add up to Total Invoice Before Vat — list the ones that don't
   var mismatches=emps.map(function(e){
-    var t=e.salary+e.alwFix+e.alwNonFix+e.ot+e.commission+e.incentive+e.travelFixed+e.reimburse+e.bonus+e.awards+e.severance+e.checkup+e.uniform+e.eventRoom+e.training+e.otherExp+e.tempSalary+e.otherInc+e.ssf+e.pvf+e.health+e.fee;
+    var t=e.salary+e.alwFix+e.alwNonFix+e.ot+e.commission+e.incentive+e.travelFixed+e.reimburse+e.bonus+e.awards+e.severance+e.checkup+e.uniform+e.eventRoom+e.training+e.otherExp+e.tempSalary+e.salaryNoFee+e.otherInc+e.ssf+e.pvf+e.health+e.fee;
     return {name:e.name,diff:Math.round((t-e.totalInv)*100)/100};
   }).filter(function(m){return Math.abs(m.diff)>0.5;});
   emps.forEach(function(e){Object.keys(e.gb).forEach(function(k){e[k]=e.gb[k];});});
@@ -920,7 +921,7 @@ function getRows(){
         salary:sum('salary'),alwFix:sum('alwFix'),alwNonFix:sum('alwNonFix'),ot:sum('ot'),
         netPay:sum('netPay'),gross:sum('gross'),ssf:sum('ssf'),health:sum('health'),fee:sum('fee'),totalInv:sum('totalInv'),commission:sum('commission'),incentive:sum('incentive'),travelFixed:sum('travelFixed'),reimburse:sum('reimburse'),
         bonus:sum('bonus'),awards:sum('awards'),severance:sum('severance'),checkup:sum('checkup'),
-        uniform:sum('uniform'),eventRoom:sum('eventRoom'),training:sum('training'),otherExp:sum('otherExp'),tempSalary:sum('tempSalary'),otherInc:sum('otherInc'),pvf:sum('pvf'),
+        uniform:sum('uniform'),eventRoom:sum('eventRoom'),training:sum('training'),otherExp:sum('otherExp'),tempSalary:sum('tempSalary'),salaryNoFee:sum('salaryNoFee'),otherInc:sum('otherInc'),pvf:sum('pvf'),
       });
     });
     // MINIMUM FEE: if the whole file's fee is below the minimum, top it up — shared by each line's
@@ -966,9 +967,9 @@ function renderGB(){var card=document.getElementById('groupCard');if(!files.leng
 function toggleGroup(k,v){groupByState[k]=v;rowSelected={};renderGB();renderPreview();renderDl();}
 function selAll(checked){document.querySelectorAll('.rcb').forEach(function(cb){cb.checked=checked;rowSelected[cb.dataset.rk]=checked;cb.closest('tr').classList.toggle('off',!checked);});updateFoot();updateSS();renderDl();}
 function onCbChange(cb){var k=cb.dataset.rk;rowSelected[k]=cb.checked;cb.closest('tr').classList.toggle('off',!cb.checked);var cbs=document.querySelectorAll('.rcb');var all=Array.from(cbs).every(function(c){return c.checked;});var none=Array.from(cbs).every(function(c){return!c.checked;});var sa=document.getElementById('selAll');sa.checked=all;sa.indeterminate=!all&&!none;updateFoot();updateSS();renderDl();}
-function updateFoot(){var rows=getRows().filter(function(r){return rowSelected[r.rowKey]!==false;});var ft=document.getElementById('pf');if(!rows.length){ft.style.display='none';return;}ft.style.display='';var s=[rows.reduce(function(a,r){return a+r.count;},0),rows.reduce(function(a,r){return a+r.salary;},0),rows.reduce(function(a,r){return a+r.ssf;},0),rows.reduce(function(a,r){return a+r.pvf;},0),rows.reduce(function(a,r){return a+r.health;},0),rows.reduce(function(a,r){return a+r.checkup;},0),rows.reduce(function(a,r){return a+r.alwFix;},0),rows.reduce(function(a,r){return a+r.otherInc;},0),rows.reduce(function(a,r){return a+r.ot;},0),rows.reduce(function(a,r){return a+r.commission;},0),rows.reduce(function(a,r){return a+r.incentive;},0),rows.reduce(function(a,r){return a+r.bonus;},0),rows.reduce(function(a,r){return a+r.alwNonFix;},0),rows.reduce(function(a,r){return a+r.fee;},0),rows.reduce(function(a,r){return a+r.totalInv;},0)];['f0','f1','f2','f3','f4','f5','f6','f7','f8','f9','f10','f11','f12','f13'].forEach(function(id,i){document.getElementById(id).textContent=i===0?s[0]:fmt(s[i]);});}
+function updateFoot(){var rows=getRows().filter(function(r){return rowSelected[r.rowKey]!==false;});var ft=document.getElementById('pf');if(!rows.length){ft.style.display='none';return;}ft.style.display='';var s=[rows.reduce(function(a,r){return a+r.count;},0),rows.reduce(function(a,r){return a+r.salary;},0),rows.reduce(function(a,r){return a+r.ssf;},0),rows.reduce(function(a,r){return a+r.pvf;},0),rows.reduce(function(a,r){return a+r.health;},0),rows.reduce(function(a,r){return a+r.checkup;},0),rows.reduce(function(a,r){return a+r.alwFix;},0),rows.reduce(function(a,r){return a+r.otherInc;},0),rows.reduce(function(a,r){return a+r.ot;},0),rows.reduce(function(a,r){return a+r.commission;},0),rows.reduce(function(a,r){return a+r.incentive;},0),rows.reduce(function(a,r){return a+r.bonus;},0),rows.reduce(function(a,r){return a+r.alwNonFix;},0),rows.reduce(function(a,r){return a+r.fee;},0),rows.reduce(function(a,r){return a+r.totalInv;},0)];['f0','f1','f2','f3','f4','f5','f6','f7','f8','f9','f10','f11','f12','f13'].forEach(function(id,i){document.getElementById(id).textContent=i===0?s[0]:fmt(s[i]);});document.getElementById('fNF').textContent=fmt(rows.reduce(function(a,r){return a+(r.salaryNoFee||0);},0));}
 function updateSS(){var rows=getRows();var sel=rows.filter(function(r){return rowSelected[r.rowKey]!==false;}).length;document.getElementById('ss').innerHTML='เลือก <strong>'+sel+' / '+rows.length+'</strong> แถว';}
-function renderPreview(){var card=document.getElementById('previewCard');if(!files.length){card.style.display='none';return;}card.style.display='block';var rows=getRows();var tb=document.getElementById('pb');if(!rows.length){tb.innerHTML='<tr><td colspan="14" class="nd">ไม่มีข้อมูล</td></tr>';return;}rows.forEach(function(r){if(rowSelected[r.rowKey]===undefined)rowSelected[r.rowKey]=true;});tb.innerHTML=rows.map(function(r){var sel=rowSelected[r.rowKey]!==false;var calcTot=r.salary+r.alwFix+r.alwNonFix+r.ot+r.commission+r.incentive+r.travelFixed+r.reimburse+r.bonus+r.awards+r.severance+r.checkup+r.uniform+r.eventRoom+r.training+r.otherExp+r.tempSalary+r.otherInc+r.ssf+r.pvf+r.health+r.fee;var diff=Math.abs(calcTot-r.totalInv);return'<tr'+(sel?'':' class="off"')+'><td style="text-align:center"><input type="checkbox" class="rcb" data-rk="'+esc(r.rowKey)+'"'+(sel?' checked':'')+' onchange="onCbChange(this)" style="cursor:pointer;accent-color:var(--prtr-primary-text)"></td><td>'+esc(r.company)+' / '+esc(r.detail)+'</td><td class="n">'+r.count+'</td><td class="n">'+fmt(r.salary)+'</td><td class="n">'+fmt(r.ssf)+'</td><td class="n">'+fmt(r.pvf)+'</td><td class="n">'+fmt(r.health)+'</td><td class="n">'+fmt(r.checkup)+'</td><td class="n">'+fmt(r.alwFix)+'</td><td class="n">'+fmt(r.otherInc)+'</td><td class="n">'+fmt(r.ot)+'</td><td class="n">'+fmt(r.commission)+'</td><td class="n">'+fmt(r.incentive)+'</td><td class="n">'+fmt(r.bonus)+'</td><td class="n">'+fmt(r.alwNonFix)+'</td><td class="n">'+fmt(r.fee)+'</td><td class="n">'+fmt(r.totalInv)+'</td><td class="'+(diff>1?'w':'ok')+'">'+(diff>1?'⚠':'✓')+'</td></tr>';}).join('');updateFoot();updateSS();}
+function renderPreview(){var card=document.getElementById('previewCard');if(!files.length){card.style.display='none';return;}card.style.display='block';var rows=getRows();var tb=document.getElementById('pb');if(!rows.length){tb.innerHTML='<tr><td colspan="14" class="nd">ไม่มีข้อมูล</td></tr>';return;}rows.forEach(function(r){if(rowSelected[r.rowKey]===undefined)rowSelected[r.rowKey]=true;});tb.innerHTML=rows.map(function(r){var sel=rowSelected[r.rowKey]!==false;var calcTot=r.salary+r.alwFix+r.alwNonFix+r.ot+r.commission+r.incentive+r.travelFixed+r.reimburse+r.bonus+r.awards+r.severance+r.checkup+r.uniform+r.eventRoom+r.training+r.otherExp+r.tempSalary+r.salaryNoFee+r.otherInc+r.ssf+r.pvf+r.health+r.fee;var diff=Math.abs(calcTot-r.totalInv);return'<tr'+(sel?'':' class="off"')+'><td style="text-align:center"><input type="checkbox" class="rcb" data-rk="'+esc(r.rowKey)+'"'+(sel?' checked':'')+' onchange="onCbChange(this)" style="cursor:pointer;accent-color:var(--prtr-primary-text)"></td><td>'+esc(r.company)+' / '+esc(r.detail)+'</td><td class="n">'+r.count+'</td><td class="n">'+fmt(r.salary)+'</td><td class="n">'+fmt(r.salaryNoFee||0)+'</td><td class="n">'+fmt(r.ssf)+'</td><td class="n">'+fmt(r.pvf)+'</td><td class="n">'+fmt(r.health)+'</td><td class="n">'+fmt(r.checkup)+'</td><td class="n">'+fmt(r.alwFix)+'</td><td class="n">'+fmt(r.otherInc)+'</td><td class="n">'+fmt(r.ot)+'</td><td class="n">'+fmt(r.commission)+'</td><td class="n">'+fmt(r.incentive)+'</td><td class="n">'+fmt(r.bonus)+'</td><td class="n">'+fmt(r.alwNonFix)+'</td><td class="n">'+fmt(r.fee)+'</td><td class="n">'+fmt(r.totalInv)+'</td><td class="'+(diff>1?'w':'ok')+'">'+(diff>1?'⚠':'✓')+'</td></tr>';}).join('');updateFoot();updateSS();}
 
 function renderDl(){if(window.renderLoop)renderLoop();var card=document.getElementById('dlCard');if(!files.length){card.style.display='none';return;}card.style.display='block';var rows=getRows().filter(function(r){return rowSelected[r.rowKey]!==false;});var hasT=!!templateBuf;document.getElementById('fo').textContent=rows.length&&hasT?outFname(rows):(hasT?'':'⚠ กรุณาอัปโหลด Template ด้วย');var btn=document.getElementById('btnDl');btn.disabled=!rows.length||!hasT;btn.textContent=!hasT?'⬇ รอ Template...':rows.length?'⬇ Download Detail Accrued Form':'⬇ ยังไม่ได้เลือกแถว';}
 
