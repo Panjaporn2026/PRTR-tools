@@ -1149,6 +1149,47 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
     }
   }
 
+  /** Same rule as File Rename & Lock (without the password): in a detail sheet, hide every column whose
+   *  SUBTOTAL row is 0, and everything after "Memo" / "Total Invoice Before Vat" (one spacer column left).
+   *  Columns with a SUBTOTAL that is not 0 are shown again, so last month's hidden columns don't hide this month's amounts. */
+  function hideZeroCols(book, sheetName, log) {
+    const sh = book.sheet(sheetName);
+    let det; try { det = readDetail(book, sheetName); } catch (e) { return; }
+    if (!det.rows.length) return; // cleared sheet: leave as is
+    const cells = book.cells(sh);
+    const sums = new Map(); let maxCol = 1;
+    for (const [, c] of cells) {
+      maxCol = Math.max(maxCol, colNum(c.col));
+      if (c.row > det.hdr && typeof c.v === 'number' && c.f == null) sums.set(c.col, (sums.get(c.col) || 0) + c.v);
+    }
+    const subCols = [];
+    for (const [, c] of cells) if (c.row === det.sub && c.f && /SUBTOTAL\s*\(/i.test(c.f)) {
+      const m = c.f.match(/SUBTOTAL\s*\(\s*\d+\s*,\s*\$?([A-Z]+)\$?\d+\s*:\s*\$?([A-Z]+)\$?\d+/i);
+      let v = 0; if (m) for (let k = colNum(m[1]); k <= colNum(m[2]); k++) v += sums.get(colLet(k)) || 0;
+      subCols.push([c.col, Math.abs(v) < 0.005]);
+    }
+    // end of the client-facing part
+    const findHdr = (re) => { for (let r = 1; r <= Math.max(30, det.hdr); r++) { let best = null; for (const [, c] of cells) if (c.row === r && typeof c.v === 'string' && re.test(c.v.replace(/\s+/g, ' ').trim())) best = best == null ? colNum(c.col) : Math.min(best, colNum(c.col)); if (best != null) return best; } return null; };
+    let end = findHdr(/^memo$/i), keep = null;
+    if (end == null) { end = findHdr(/^total memo$/i); keep = end; }
+    if (end == null) end = findHdr(/^total invoice before vat$/i);
+    const state = new Map();
+    for (const [col, zero] of subCols) if (end == null || colNum(col) <= end + 1) state.set(colNum(col), zero);
+    if (end != null) for (let k = end + 2; k <= maxCol; k++) state.set(k, true);
+    if (keep != null) state.set(keep, false);
+    let xml = book.text(sh.path);
+    const cw = readCols(xml);
+    for (const [k, hide] of state) {
+      const a = (cw.get(k) || '').replace(/\s*\bhidden="[^"]*"/, '');
+      if (hide) cw.set(k, a + ' hidden="1"'); else if (cw.has(k)) cw.set(k, a);
+    }
+    if (/<cols>/.test(xml)) xml = writeCols(xml, cw);
+    else { const tmp = writeCols('<cols></cols>', cw); xml = xml.replace('<sheetData', tmp + '<sheetData'); }
+    book.setText(sh.path, xml);
+    const nHide = [...state.values()].filter(Boolean).length;
+    log.push(`${sheetName}: ซ่อนคอลัมน์ที่ยอด = 0 และหลัง ${keep != null ? 'Total Memo' : 'Total Invoice Before Vat / Memo'} รวม ${nHide} คอลัมน์`);
+  }
+
   /** INVOICE RECONCILE "Advance Invoice of" rows must take the advance sheet's Total Invoice Before Vat
    *  (some files point at a column that moved, e.g. Total Charge Before Service Fee) */
   function fixAdvanceTotals(book, ADV, NEXTM, s3name, log, warn) {
@@ -1278,6 +1319,7 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
       writeDetail(b, s2.name, act, styleOf(s2), { log: l, warn: w });
       writeDetail(b, s3.name, withNext ? next : null, styleOf(s3), { clearTitles: !withNext, log: l, warn: w });
       const info = rebuildReconcile(b, ADV, ACT, l);
+      for (const sh of [s1, s2, s3]) hideZeroCols(b, sh.name, l);
       fixAdvanceTotals(b, ADV, withNext ? next : null, s3.name, l, w);
       fixInvoiceDate(b, act.month, l);
       const nm = act.month ? (act.month.m === 12 ? { y: act.month.y + 1, m: 1 } : { y: act.month.y, m: act.month.m + 1 }) : null;
