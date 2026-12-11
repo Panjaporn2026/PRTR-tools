@@ -709,7 +709,8 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
     while ((m = re.exec(xml))) out.push({ start: m.index, end: m.index + m[0].length, attrs: m[1], inner: m[2] || '', r: +(m[1].match(/\br="(\d+)"/) || [])[1] });
     return out;
   }
-  // first data row (12) carries the medium top border under the header; rows below it use row 13's thin borders
+  // first data row (header + 1) carries the medium top border under the header; rows below it use the next row's thin borders
+  const hdrOf = (book, name) => { try { return readDetail(book, name).hdr; } catch (e) { return 11; } };
   function styleRowFrom(book, preferSheets) {
     const rowStyle = (r) => {
       const styles = new Map(); const re = new RegExp('<c r="([A-Z]+)' + r.r + '"([^>]*?)(?:\\/>|>)', 'g'); let m;
@@ -717,10 +718,10 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
       return { attrs: r.attrs.replace(/\s*\br="\d+"/, ''), styles };
     };
     for (const sh of preferSheets) {
-      const rws = rowsOf(book.text(sh.path));
-      const r12 = rws.find((x) => x.r === 12 && /<c\b/.test(x.inner));
+      const rws = rowsOf(book.text(sh.path)); const h = hdrOf(book, sh.name);
+      const r12 = rws.find((x) => x.r === h + 1 && /<c\b/.test(x.inner));
       if (!r12) continue;
-      const r13 = rws.find((x) => x.r === 13 && /<c\b/.test(x.inner));
+      const r13 = rws.find((x) => x.r === h + 2 && /<c\b/.test(x.inner));
       const first = rowStyle(r12);
       return { first, body: r13 ? rowStyle(r13) : first };
     }
@@ -809,7 +810,7 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
     const sd0 = xml.indexOf('<sheetData'), sd1 = xml.indexOf('</sheetData>');
     let head = xml.slice(0, sd0), tail = xml.slice(sd1);
     let sd = xml.slice(sd0, sd1);
-    const hdr = 11; // template layout
+    const hdr = hdrOf(book, sheetName); // header row of the template sheet (11 in most files, 12 in some)
     const n = detail ? detail.rows.length : 0;
     const last = Math.max(hdr + n, hdr + 1);
     const rws = rowsOf(sd);
@@ -990,12 +991,14 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
     if (!glRows.size) throw new Error('ไม่พบรหัส GL 4112xxxx ในหน้า Reconcile');
     const allGl = [...glRows.values()].flat(); const firstGl = Math.min(...allGl), lastGl = Math.max(...allGl);
     // pairs
+    // advance column header: "Adv. …" or "Inv 0926" (one pair for the whole company, no Cost Center split)
+    const isAdvHdr = (t) => /^(adv|inv\b(?!oice))/i.test(t.trim());
     let hdrRow = null;
-    for (let r = 1; r < firstGl; r++) for (let c = 1; c <= maxCol; c++) if (txt(colLet(c), r).trim().toLowerCase().startsWith('adv')) hdrRow = r;
+    for (let r = 1; r < firstGl; r++) for (let c = 1; c <= maxCol; c++) if (isAdvHdr(txt(colLet(c), r))) hdrRow = r;
     const pairs = [];
     if (hdrRow) for (let c = 1; c < maxCol; c++) {
       const t1 = txt(colLet(c), hdrRow).trim().toLowerCase(), t2 = txt(colLet(c + 1), hdrRow).trim().toLowerCase();
-      if (t1.startsWith('adv') && t2.startsWith('actual')) {
+      if (isAdvHdr(t1) && t2.startsWith('actual')) {
         let label = null, labRow = null, labCol = null;
         for (let rr = hdrRow - 1; rr > 0 && !label; rr--) for (const cc of [c, c + 1]) {
           const cell = get(colLet(cc), rr);
@@ -1092,6 +1095,11 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
     }
     // total & check row
     let totalRow = null;
+    // prefer a SUM/SUBTOTAL that covers every GL row (some files also keep a SUM that skips Service Fee)
+    for (let r = lastGl + 1; r < lastGl + 6 && !totalRow; r++) {
+      const c = get(pairs[0].a, r); const m = c && c.f && c.f.match(/^\s*(?:SUM|SUBTOTAL\(\s*(?:9|109)\s*,)\(?\s*\$?[A-Z]+\$?(\d+):\$?[A-Z]+\$?(\d+)\)/i);
+      if (m && +m[1] <= firstGl && +m[2] >= lastGl) totalRow = r;
+    }
     for (let r = lastGl + 1; r < lastGl + 6 && !totalRow; r++) { const c = get(pairs[0].a, r); if (c && c.f && /^SUM\(/i.test(c.f.trim())) totalRow = r; }
     if (!totalRow) for (let r = lastGl + 1; r < lastGl + 6 && !totalRow; r++) if (get(pairs[0].a, r)) totalRow = r;
     let chk = null;
@@ -1110,7 +1118,7 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
       if (c.f != null || typeof c.v !== 'string' || c.row > lastGl) continue;
       const v = c.v;
       // period (MMYY) beside each GL row — column A in some files, further right in others — and the Adv./Actual headers
-      const isMonthCell = (/^(0[1-9]|1[0-2])\d{2}$/.test(v.trim()) && c.row >= firstGl) || /^\s*(Adv|Actual)[\s\S]*?\b\d{4}\s*$/.test(v);
+      const isMonthCell = (/^(0[1-9]|1[0-2])\d{2}$/.test(v.trim()) && c.row >= firstGl) || /^\s*(Adv|Inv\b|Actual)[\s\S]*?\b\d{4}\s*$/.test(v);
       if (!isMonthCell) continue;
       const nv = v.replace(/\b(\d{4})(\s*)$/, mmyy + '$2');
       if (nv !== v) cellsOut.set(c.col + c.row, ['s', nv]);
@@ -1139,6 +1147,57 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
         return;
       }
     }
+  }
+
+  /** INVOICE RECONCILE "Advance Invoice of" rows must take the advance sheet's Total Invoice Before Vat
+   *  (some files point at a column that moved, e.g. Total Charge Before Service Fee) */
+  function fixAdvanceTotals(book, ADV, NEXTM, s3name, log, warn) {
+    const sh = book.sheets.find((s) => s.name.trim().toUpperCase() === 'INVOICE RECONCILE');
+    if (!sh) return;
+    const cells = book.cells(sh);
+    let xml = book.text(sh.path);
+    for (const [ref, c] of cells) {
+      if (!c.f) continue;
+      const a = cells.get('A' + c.row);
+      if (!a || typeof a.v !== 'string' || !/^\s*Advance Invoice of/i.test(a.v)) continue;
+      for (const [det, name] of [[ADV, ADV.name], [NEXTM, s3name]]) {
+        if (!det || !det.cols[TOTAL_HDR]) continue;
+        const re = new RegExp('^\\s*\\+?\\s*' + reEsc(q(name)) + '\\$?([A-Z]+)\\$?(\\d+)\\s*$');
+        const m = c.f.match(re); if (!m) continue;
+        const want = det.cols[TOTAL_HDR];
+        if (m[1] !== want || +m[2] !== det.sub) {
+          const had = (det.headerSeq.find(([col]) => col === m[1]) || [])[1] || m[1];
+          xml = putCell(xml, ref, 'f', `+${q(name)}${want}${det.sub}`);
+          warn.push(`INVOICE RECONCILE!${ref} (Advance Invoice of) เดิมชี้คอลัมน์ "${had}" → แก้เป็น "${TOTAL_HDR}" แล้ว ตรวจยอด Adjustment อีกครั้ง`);
+        }
+      }
+    }
+    book.setText(sh.path, xml);
+  }
+
+  /** sheet names that end in a month (e.g. "1.INV - ADVANCE 1026") follow the new months; formulas follow too */
+  function renameMonthSheets(book, plan, log) {
+    const todo = plan.filter(([old, mm]) => mm && /\b\d{4}\s*$/.test(old)).map(([old, mm]) => [old, old.replace(/\b\d{4}(\s*)$/, mm + '$1')]).filter(([o, n]) => o !== n);
+    if (!todo.length) return;
+    const xesc = (t) => esc(t).replace(/'/g, '&apos;');
+    const swap = (text, from, to) => {
+      for (const [a, b] of [[q(from), q(to)], [xesc(q(from)), xesc(q(to))], [esc(q(from)), esc(q(to))]]) text = text.split(a).join(b);
+      return text;
+    };
+    const paths = ['xl/workbook.xml', ...book.sheets.map((s) => s.path)];
+    const steps = [...todo.map(([o], i) => [o, '__PRTR_TMP_' + i + '__']), ...todo.map(([, n], i) => ['__PRTR_TMP_' + i + '__', n])];
+    for (const p of paths) {
+      let t = book.text(p);
+      for (const [a, b] of steps) t = swap(t, a, b);
+      book.setText(p, t);
+    }
+    let wb = book.text('xl/workbook.xml');
+    for (const [o, n] of todo) {
+      wb = wb.replace(new RegExp('(<sheet\\b[^>]*\\bname=")' + reEsc(esc(o)) + '"'), '$1' + esc(n) + '"');
+      const sh = book.sheet(o); if (sh) sh.name = n;
+    }
+    book.setText('xl/workbook.xml', wb);
+    log.push('เปลี่ยนชื่อชีทตามเดือน: ' + todo.map(([o, n]) => `${o} → ${n}`).join(', '));
   }
 
   function finalizeBook(book) {
@@ -1219,7 +1278,10 @@ footer{text-align:center;color:var(--prtr-text-muted);font-size:13px;padding:var
       writeDetail(b, s2.name, act, styleOf(s2), { log: l, warn: w });
       writeDetail(b, s3.name, withNext ? next : null, styleOf(s3), { clearTitles: !withNext, log: l, warn: w });
       const info = rebuildReconcile(b, ADV, ACT, l);
+      fixAdvanceTotals(b, ADV, withNext ? next : null, s3.name, l, w);
       fixInvoiceDate(b, act.month, l);
+      const nm = act.month ? (act.month.m === 12 ? { y: act.month.y + 1, m: 1 } : { y: act.month.y, m: act.month.m + 1 }) : null;
+      renameMonthSheets(b, [[s1.name, mmyyOf(act.month)], [s2.name, mmyyOf(act.month)], [s3.name, mmyyOf(nm)]], l);
       finalizeBook(b);
       return { b, info, l, w };
     };
